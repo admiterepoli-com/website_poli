@@ -1,6 +1,9 @@
 /**
  * Visual regression: renders a page from the legacy reference site and from the
  * current build, and compares full-page screenshots at desktop and mobile width.
+ * Each page is then scrolled (to FIRST_SCROLL_Y, then one viewport height at a
+ * time to the bottom) and the viewport is compared at every stop, so behaviour
+ * that only appears after scrolling is checked too (#174).
  *
  *   npm run build
  *   npm run visual -- cti-vs-is          one page (slug without .html)
@@ -30,8 +33,10 @@ import { PNG } from 'pngjs';
 import {
   BASE_COMMIT,
   BLOCKED_HOSTS,
+  FIRST_SCROLL_Y,
   FIXED_TIME,
   MAX_DIFF_RATIO,
+  MAX_SCROLL_SHOTS,
   PIXEL_THRESHOLD,
   SETTLE_MS,
   VIEWPORTS,
@@ -105,9 +110,15 @@ const ASSET_WAIT_MS = 10_000;
  * most ASSET_WAIT_MS. Lazy images are skipped: below the fold they never start loading. The page
  * clock is frozen, so the limit is a Node timer, not one inside the page.
  */
-async function waitForAssets(page: Page): Promise<void> {
-  const settled = page.evaluate(async () => {
-    const pending = [...document.images].filter((img) => !img.complete && img.loading !== 'lazy');
+async function waitForAssets(page: Page, inViewportOnly = false): Promise<void> {
+  const settled = page.evaluate(async (inViewport) => {
+    const visible = (img: HTMLImageElement): boolean => {
+      const box = img.getBoundingClientRect();
+      return box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth;
+    };
+    const pending = [...document.images].filter(
+      (img) => !img.complete && (inViewport ? visible(img) : img.loading !== 'lazy'),
+    );
     await Promise.all(
       pending.map(
         (img) =>
@@ -118,7 +129,7 @@ async function waitForAssets(page: Page): Promise<void> {
       ),
     );
     await document.fonts.ready;
-  });
+  }, inViewportOnly);
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<void>((done) => {
     timer = setTimeout(done, ASSET_WAIT_MS);
@@ -162,13 +173,30 @@ const STATES: readonly VisualState[] = [
   },
 ];
 
+/** One screenshot of a page: the full page at scroll 0, or the viewport after scrolling to `y`. */
+interface Shot {
+  /** "full" or "scroll-<y>"; also used in the image file names. */
+  name: string;
+  png: PNG;
+}
+
+/** Scroll stops for a page whose largest scroll offset is maxY: FIRST_SCROLL_Y, then every viewport height, then the bottom. */
+function scrollStops(maxY: number, viewportHeight: number): number[] {
+  if (maxY <= 0) return [];
+  const stops = new Set<number>([Math.min(FIRST_SCROLL_Y, maxY)]);
+  for (let y = viewportHeight; y < maxY && stops.size < MAX_SCROLL_SHOTS - 1; y += viewportHeight)
+    stops.add(y);
+  stops.add(maxY);
+  return [...stops].sort((a, b) => a - b);
+}
+
 async function capture(
   browser: Browser,
   url: string,
   width: number,
   height: number,
   act?: (page: Page) => Promise<void>,
-): Promise<PNG> {
+): Promise<Shot[]> {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
@@ -196,9 +224,33 @@ async function capture(
     await page.clock.runFor(1000);
     await waitForAssets(page);
   }
-  const buffer = await page.screenshot({ fullPage: true, animations: 'disabled' });
+  const shots: Shot[] = [
+    { name: 'full', png: PNG.sync.read(await page.screenshot({ fullPage: true, animations: 'disabled' })) },
+  ];
+  if (!act) {
+    // The WhatsApp popup opens 12 s after its script runs, and the two sites start that timer at
+    // slightly different page-clock times, so the walk below would catch it at different stops.
+    // It is not on the full-page shot either (taken at SETTLE_MS), so it is hidden for the walk.
+    await page.addStyleTag({ content: '#newsletter-popup { display: none !important; }' });
+    const maxY = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    for (const y of scrollStops(maxY, height)) {
+      // The scroll event is dispatched by hand so handlers run now, not on the next real frame;
+      // the clock then runs their requestAnimationFrame callbacks and any debounce timers.
+      await page.evaluate((top) => {
+        window.scrollTo(0, top);
+        window.dispatchEvent(new Event('scroll'));
+      }, y);
+      await page.clock.runFor(500);
+      await waitForAssets(page, true);
+      await page.clock.runFor(100);
+      shots.push({
+        name: `scroll-${y}`,
+        png: PNG.sync.read(await page.screenshot({ animations: 'disabled' })),
+      });
+    }
+  }
   await context.close();
-  return PNG.sync.read(buffer);
+  return shots;
 }
 
 interface Result {
@@ -208,30 +260,65 @@ interface Result {
   detail: string;
 }
 
-function compare(slug: string, viewport: string, before: PNG, after: PNG, keep: boolean): Result {
-  const base = join(OUT, `${slug}.${viewport}`);
+/** Compares one pair of screenshots; returns the share of differing pixels, or null when the sizes differ. */
+function comparePair(base: string, before: PNG, after: PNG, keep: boolean): number | null {
   if (before.width !== after.width || before.height !== after.height) {
     writeFileSync(`${base}.legacy.png`, PNG.sync.write(before));
     writeFileSync(`${base}.port.png`, PNG.sync.write(after));
-    return {
-      slug,
-      viewport,
-      ok: false,
-      detail: `page size changed: ${before.width}x${before.height} before, ${after.width}x${after.height} now`,
-    };
+    return null;
   }
   const diff = new PNG({ width: before.width, height: before.height });
   const changed = pixelmatch(before.data, after.data, diff.data, before.width, before.height, {
     threshold: PIXEL_THRESHOLD,
   });
   const ratio = changed / (before.width * before.height);
-  const ok = ratio <= MAX_DIFF_RATIO;
-  if (!ok || keep) {
+  if (ratio > MAX_DIFF_RATIO || keep) {
     writeFileSync(`${base}.legacy.png`, PNG.sync.write(before));
     writeFileSync(`${base}.port.png`, PNG.sync.write(after));
     writeFileSync(`${base}.diff.png`, PNG.sync.write(diff));
   }
-  return { slug, viewport, ok, detail: `${(ratio * 100).toFixed(3)}% of pixels differ` };
+  return ratio;
+}
+
+/** Compares the full-page shot and every scroll stop of one page at one viewport. */
+function compare(slug: string, viewport: string, before: Shot[], after: Shot[], keep: boolean): Result {
+  const [fullBefore, fullAfter] = [before[0], after[0]];
+  if (!fullBefore || !fullAfter) return { slug, viewport, ok: false, detail: 'no screenshot taken' };
+  const base = join(OUT, `${slug}.${viewport}`);
+  const fullRatio = comparePair(base, fullBefore.png, fullAfter.png, keep);
+  if (fullRatio === null) {
+    return {
+      slug,
+      viewport,
+      ok: false,
+      detail: `page size changed: ${fullBefore.png.width}x${fullBefore.png.height} before, ${fullAfter.png.width}x${fullAfter.png.height} now`,
+    };
+  }
+  const problems: string[] = [];
+  if (fullRatio > MAX_DIFF_RATIO) problems.push(`full page ${(fullRatio * 100).toFixed(3)}%`);
+  const stopsBefore = before.slice(1);
+  const stopsAfter = after.slice(1);
+  let worst = 0;
+  if (stopsBefore.map((s) => s.name).join() !== stopsAfter.map((s) => s.name).join()) {
+    problems.push('scroll stops differ');
+  } else {
+    stopsBefore.forEach((shot, i) => {
+      const other = stopsAfter[i];
+      if (!other) return;
+      const ratio = comparePair(`${base}.${shot.name}`, shot.png, other.png, keep);
+      if (ratio === null || ratio > MAX_DIFF_RATIO) {
+        problems.push(`${shot.name} ${ratio === null ? 'size changed' : `${(ratio * 100).toFixed(3)}%`}`);
+      }
+      if (ratio !== null) worst = Math.max(worst, ratio);
+    });
+  }
+  const summary = `${(fullRatio * 100).toFixed(3)}% of pixels differ; ${stopsBefore.length} scroll stop(s), worst ${(worst * 100).toFixed(3)}%`;
+  return {
+    slug,
+    viewport,
+    ok: problems.length === 0,
+    detail: problems.length === 0 ? summary : `${problems.join(', ')} (${summary})`,
+  };
 }
 
 async function main(): Promise<void> {
@@ -272,7 +359,7 @@ async function main(): Promise<void> {
     viewport: (typeof VIEWPORTS)[number],
     act?: (page: Page) => Promise<void>,
   ): Promise<void> {
-    const shot = (server: Server): Promise<PNG> =>
+    const shot = (server: Server): Promise<Shot[]> =>
       capture(browser, `http://127.0.0.1:${port(server)}/${path}`, viewport.width, viewport.height, act);
     let [before, after] = await Promise.all([shot(legacyServer), shot(portServer)]);
     let result = compare(label, viewport.name, before, after, keep);
