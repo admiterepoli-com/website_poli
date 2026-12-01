@@ -2,13 +2,13 @@
 /**
  * "Resursele care te fac student": the Standard / Student Plus cards of the
  * landing page, markup copied from legacy/index.html. The Student Plus prices
- * and discounts come from STUDENT_PLUS_OFFERS (src/lib/firebase/offers.ts),
+ * and discounts come from STUDENT_PLUS_OFFERS (src/data/offers.ts),
  * the source the plan picker uses too, so a price change is made once.
  *
  * The buttons (`#oferim-btn-standard`, `#oferim-btn-plus`) are wired by the
  * auth entry module (src/lib/firebase/plans.ts); this component has no script.
  */
-import { STUDENT_PLUS_OFFERS } from '../../lib/firebase/offers';
+import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 
 const { monthly, preadmitere, admitere } = STUDENT_PLUS_OFFERS;
 ---

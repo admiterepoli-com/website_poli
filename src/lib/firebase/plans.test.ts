@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // `./plans` re-exports these, but importing it would initialise Firebase; `./offers` is pure.
-import { BILLING_IDS, STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from './offers';
+import { BILLING_IDS, STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
 
 const RETURN_URL = 'https://admiterepoli.com/profil?upgraded=1';
 const ENCODED_RETURN_URL = 'https%3A%2F%2Fadmiterepoli.com%2Fprofil%3Fupgraded%3D1';

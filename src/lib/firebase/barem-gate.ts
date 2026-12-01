@@ -13,8 +13,9 @@ import { doc, getDoc } from 'firebase/firestore';
 import type { UserDoc } from '../../types/firestore';
 import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
-import { STUDENT_PLUS_URL, scheduleGateUnlock, stopGateCountdown } from './exam-gate';
+import { STUDENT_PLUS_URL } from '../../data/offers';
 import { errorInfo } from './errors';
+import { scheduleGateUnlock, stopGateCountdown } from './exam-gate';
 
 /* Baremul se deblochează în acelaşi moment cu subiectul: la startul simulării,
    pentru cine are acces. Înainte de start e închis pentru toată lumea, inclusiv

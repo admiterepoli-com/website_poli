@@ -101,19 +101,26 @@ scripts/             seo-check, seo-snapshot, visual
 1. Add `src/data/simulations/<YYYY-MM-DD>.ts` with `defineSimulation({...})`; copy
    `2026-07-21.ts` for a paid simulation with the Informatică / Fizică choice, or
    `2026-03-21.ts` for a free one. `_schema.ts` documents and validates every field (a broken
-   file fails the build). For a paid simulation set `startsAt` / `startsAtLabel`: the gate opens
-   at that moment and has no default.
+   file fails the build). For a paid simulation, first add its entry to `PAID_SIMULATION_OFFERS`
+   in `src/data/offers.ts` (label, Gumroad page, price, start, end of sale; add the permalink to
+   `PaidSimulationId` too), then read `startsAt` / `startsAtLabel` / `access` from that entry as
+   `2026-07-21.ts` does: the gate opens at that moment and has no default. Never write a price,
+   link or date anywhere else.
 2. Add `src/pages/simulare-<YYYY-MM-DD>.astro` on `ExamLayout`; copy the page of the simulation
    you started from.
-3. For a paid simulation, list it in `PAID_SIMULATIONS` (`src/lib/firebase/simulari-lock.ts`)
-   and give its Gumroad permalink to `access.simulationId`; add it to the archive on
+3. For a paid simulation, list it in `PAID_SIMULATIONS` (`src/lib/firebase/simulari-lock.ts`,
+   header and dropdown ids only; label and link come from `offers.ts`) and give its Gumroad permalink to `access.simulationId`; add it to the archive on
    `simulari.astro`.
 
-### Change a price
+### Change a price, a Gumroad link or a simulation date
 
-Student Plus prices and Gumroad products are in `src/lib/firebase/offers.ts`
-(`STUDENT_PLUS_OFFERS`); the landing page, the plan picker and the profile page read them
-from there.
+Every commercial value lives in one file, `src/data/offers.ts`, and nowhere else:
+
+- `STUDENT_PLUS_OFFERS`: Student Plus prices and Gumroad products (landing page, plan
+  picker, profile page, every "Vezi Student Plus" button).
+- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, Gumroad page, price, start
+  time and end of sale (simulation gate, barem gate, archive lock and countdown on
+  `/simulari`, landing simulation card).
 
 ## Deployment
 

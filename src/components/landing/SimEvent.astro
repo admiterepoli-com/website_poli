@@ -9,7 +9,12 @@
  *
  * The legacy CTA script loaded the Firebase SDK from gstatic; here it shares
  * the bundled app from src/lib/firebase/app.ts with the auth entry module.
+ *
+ * Price, Gumroad page, start and end of sale come from src/data/offers.ts (#144).
  */
+import { PAID_SIMULATION_OFFERS } from '../../data/offers';
+
+const { price, landing } = PAID_SIMULATION_OFFERS['simulare-21-07'];
 ---
 
 <section class="lp-sim-event" id="simulare-iulie-2026">
@@ -26,14 +31,14 @@
         </span>
       </div>
       <p class="lp-sim-card-meta">
-        21 – 24 iulie 2026, intrare oricând &nbsp;·&nbsp; 3 ore &nbsp;·&nbsp; 20 subiecte
+        {landing.window}, intrare oricând &nbsp;·&nbsp; 3 ore &nbsp;·&nbsp; 20 subiecte
       </p>
     </div>
 
     <div class="lp-sim-card-right">
       <div class="lp-sim-pricing">
         <span class="lp-sim-price">
-          30 <small>RON</small>
+          {price} <small>RON</small>
         </span>
         <span class="lp-sim-price-alt">
           acces permanent, sau inclus în <strong>Student Plus</strong>
@@ -75,12 +80,17 @@
 <script>
   import { onAuthStateChanged } from 'firebase/auth';
   import { doc, getDoc } from 'firebase/firestore';
+  import { PAID_SIMULATION_OFFERS } from '../../data/offers';
   import { hasSimulationAccess, isSaleClosed } from '../../lib/firebase/access';
   import { auth, db } from '../../lib/firebase/app';
   import type { UserDoc } from '../../types/firestore';
 
+  // Simulare #4 — preţ, link Gumroad, start şi final de vânzare: src/data/offers.ts.
+  const SIM_ID = 'simulare-21-07'; // = product_permalink Gumroad
+  const OFFER = PAID_SIMULATION_OFFERS[SIM_ID];
+
   // ── Countdown ──────────────────────────────────────────────────────────────
-  const COUNTDOWN_TARGET = new Date('2026-07-21T14:00:00Z'); // 21 iulie 2026, 17:00 EEST
+  const COUNTDOWN_TARGET = new Date(OFFER.startsAt); // 21 iulie 2026, 17:00 EEST
   const COUNTDOWN_INTERVAL_MS = 30000;
   const DAY_MS = 86400000;
   const HOUR_MS = 3600000;
@@ -112,16 +122,16 @@
 
   // ── Call-to-action ─────────────────────────────────────────────────────────
   // Simulare #4 — acces permanent după cumpărare.
-  const SIM_ID = 'simulare-21-07'; // = product_permalink Gumroad
   const SIM_URL = './simulare-2026-07-21';
-  const ACCESS_START = new Date('2026-07-21T14:00:00Z'); // 21 iulie, 17:00 EEST
+  const ACCESS_START = new Date(OFFER.startsAt); // 21 iulie, 17:00 EEST
+  const START_TEXT = OFFER.landing.startsAt;
+  const SALE_END_TEXT = OFFER.landing.saleEndsAt;
   // Fără ultimă intrare: se poate porni oricând în fereastră. Pe 24 iulie la
   // 10:00 subiectul + baremul + rezolvarea devin publice în arhiva de pe /simulari.
-  const PUBLIC_AT = new Date('2026-07-24T07:00:00Z'); // 24 iulie, 10:00 EEST
-  // Vânzarea se opreşte odată cu publicarea (SIMULATION_SALE_END din access.ts,
-  // acelaşi moment cu PUBLIC_AT): n-are sens să iei 30 RON pe ceva ce în acelaşi
-  // moment devine gratuit în arhivă.
-  const GUMROAD_BASE = 'https://admiterepoli.gumroad.com/l/simulare-21-07';
+  // Vânzarea se opreşte odată cu publicarea (acelaşi saleEndsAt ca isSaleClosed):
+  // n-are sens să iei bani pe ceva ce în acelaşi moment devine gratuit în arhivă.
+  const PUBLIC_AT = new Date(OFFER.saleEndsAt); // 24 iulie, 10:00 EEST
+  const GUMROAD_BASE = OFFER.buyUrl;
 
   const ctaEl = document.getElementById('sim-event-cta');
   const noteEl = document.getElementById('sim-event-note');
@@ -157,12 +167,12 @@
       if (now < ACCESS_START) {
         render(
           `<button class="lp-btn lp-btn-fill" disabled style="opacity:0.6;cursor:default;">Deja aveți acces ✓</button>`,
-          'Simularea se deschide pe 21 iulie la ora 17:00.',
+          `Simularea se deschide pe ${START_TEXT}.`,
         );
       } else {
         render(
           `<a href="${SIM_URL}" class="lp-btn lp-btn-fill">Intră în simulare &rarr;</a>`,
-          now < PUBLIC_AT ? 'Poți începe oricând până vineri, 24 iulie, ora 10:00.' : '',
+          now < PUBLIC_AT ? `Poți începe oricând până ${SALE_END_TEXT}.` : '',
         );
       }
       return;
@@ -171,7 +181,7 @@
     if (status === 'trial_pending') {
       render(
         `<button class="lp-btn lp-btn-fill" disabled style="opacity:0.6;cursor:default;">Acces confirmat ✓</button>`,
-        'Simularea se deschide pe 21 iulie la ora 17:00.',
+        `Simularea se deschide pe ${START_TEXT}.`,
       );
       return;
     }
@@ -187,8 +197,8 @@
     // Ca în legacy: fără email, encodeURIComponent(null) dă "null".
     const url = `${GUMROAD_BASE}?wanted=true&email=${encodeURIComponent(String(user.email))}`;
     render(
-      `<a href="${url}" class="lp-btn lp-btn-fill" target="_blank" rel="noopener noreferrer">Cumpără acces &middot; 30 RON</a>`,
-      'Acces permanent la simulare, barem și rezolvări. Se poate cumpăra până vineri, 24 iulie, ora 10:00.',
+      `<a href="${url}" class="lp-btn lp-btn-fill" target="_blank" rel="noopener noreferrer">Cumpără acces &middot; ${OFFER.price} RON</a>`,
+      `Acces permanent la simulare, barem și rezolvări. Se poate cumpăra până ${SALE_END_TEXT}.`,
     );
   });
 </script>

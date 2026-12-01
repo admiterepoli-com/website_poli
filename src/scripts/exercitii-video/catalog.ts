@@ -6,6 +6,7 @@
  * No DOM access at import time, so `buildCard` / `renderCatalog` can be unit-tested in Node.
  */
 import { exercitiiInfo, exercitiiMate, type Lesson } from '../../data/exercitii-video';
+import { STUDENT_PLUS_URL } from '../../data/offers';
 
 /** What the visitor may watch: nothing (signed out), the free lessons, or everything. */
 export type UserLevel = 'none' | 'account' | 'plus';
@@ -78,7 +79,7 @@ export function buildCard(ex: Lesson, ctx: CardContext, idx: number): string {
                             </div>`;
     } else {
       const email = ctx.email ? encodeURIComponent(ctx.email) : '';
-      const url = `https://admiterepoli.gumroad.com/l/student-plus-lunar?wanted=true${email ? '&email=' + email : ''}`;
+      const url = `${STUDENT_PLUS_URL}?wanted=true${email ? '&email=' + email : ''}`;
       lockHtml = `
                             <div class="ev-lock is-plus">
                                 <div class="ev-plus-badge">Student Plus</div>
