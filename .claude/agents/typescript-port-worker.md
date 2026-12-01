@@ -68,6 +68,8 @@ npm run build && npm run check && npm run lint && npm run seo:check
 npm run visual -- <slug>     # once per page your change affects
 ```
 
+`npm run visual` also compares the page at several scroll positions (`scroll-<y>` in its output), which catches `main.js` behaviour that only shows after scrolling. Treat a failing scroll stop like a failing full page: open its images in `.visual/out/` and fix the port.
+
 Everything must pass. A failing parity check means the port is wrong; fix the port. (Some of these scripts are created by wave-0 issues. If you are working on wave 0 and a script does not exist yet, run the ones that do and say which were unavailable in the PR.)
 
 ## Step 6: ship
