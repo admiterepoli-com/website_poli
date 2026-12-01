@@ -26,17 +26,9 @@ import {
   showStep,
   type AuthPanelId,
 } from './modal';
+import { errorInfo } from './errors';
 
 const googleProvider = new GoogleAuthProvider();
-
-/** `code` and `message` of a caught value, as the legacy code read them from `e`. */
-function errorInfo(e: unknown): { code: string | undefined; message: unknown } {
-  if (typeof e !== 'object' || e === null) return { code: undefined, message: undefined };
-  return {
-    code: 'code' in e && typeof e.code === 'string' ? e.code : undefined,
-    message: 'message' in e ? e.message : undefined,
-  };
-}
 
 /**
  * An element the modal or the navbar injection always creates. The legacy code dereferenced these

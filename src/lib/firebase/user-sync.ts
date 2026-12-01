@@ -7,15 +7,7 @@ import { doc, getDoc, setDoc, serverTimestamp, type FieldValue } from 'firebase/
 
 import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { db } from './app';
-
-/** `code` and `message` of a caught value, for the log lines the legacy code printed. */
-function errorInfo(e: unknown): { code: unknown; message: unknown } {
-  if (typeof e !== 'object' || e === null) return { code: undefined, message: undefined };
-  return {
-    code: 'code' in e ? e.code : undefined,
-    message: 'message' in e ? e.message : undefined,
-  };
-}
+import { errorInfo } from './errors';
 
 export async function syncUserToFirestore(
   user: Pick<User, 'uid' | 'email'>,

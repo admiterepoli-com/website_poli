@@ -11,6 +11,7 @@ import type { PaidSimulationId, UserDoc } from '../../types/firestore';
 import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
 import { scheduleGateUnlock } from './exam-gate';
+import { errorInfo } from './errors';
 
 type GateUser = Pick<User, 'uid' | 'email'>;
 
@@ -37,11 +38,6 @@ export interface PaidSimulationConfig {
 export interface SimulariBlock extends PaidSimulationConfig {
   header: HTMLElement;
   dropdown: HTMLElement;
-}
-
-/** `message` of a caught value, for the log line the legacy code printed. */
-function errorMessage(e: unknown): unknown {
-  return typeof e === 'object' && e !== null && 'message' in e ? e.message : undefined;
 }
 
 /** Markup of each dropdown before the first lock was rendered (legacy: `dropdown._originalHTML`). */
@@ -103,7 +99,7 @@ export async function applySimulariPaidLinks(user: GateUser | null): Promise<voi
       const snap = await getDoc(doc(db, 'users', user.uid));
       data = snap.exists() ? snap.data() : {};
     } catch (e) {
-      console.warn('[SimulariGate] Nu s-a putut verifica statusul:', errorMessage(e));
+      console.warn('[SimulariGate] Nu s-a putut verifica statusul:', errorInfo(e).message);
       fetchFailed = true;
     }
   }

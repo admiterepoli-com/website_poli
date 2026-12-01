@@ -13,11 +13,7 @@ import type { UserDoc } from '../../types/firestore';
 import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
 import { STUDENT_PLUS_OFFERS } from './offers';
-
-/** `message` of a caught value, for the log line the legacy code printed. */
-function errorMessage(e: unknown): unknown {
-  return typeof e === 'object' && e !== null && 'message' in e ? e.message : undefined;
-}
+import { errorInfo } from './errors';
 
 export const STUDENT_PLUS_URL: string = STUDENT_PLUS_OFFERS.monthly.gumroadUrl;
 
@@ -137,7 +133,7 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
         </div>`);
     }
   } catch (e) {
-    console.warn('[Gate] Nu s-a putut verifica statusul:', errorMessage(e));
+    console.warn('[Gate] Nu s-a putut verifica statusul:', errorInfo(e).message);
     showContent();
   }
 }
