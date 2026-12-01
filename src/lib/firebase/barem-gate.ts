@@ -14,11 +14,7 @@ import type { UserDoc } from '../../types/firestore';
 import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
 import { STUDENT_PLUS_URL, scheduleGateUnlock, stopGateCountdown } from './exam-gate';
-
-/** `message` of a caught value, for the log line the legacy code printed. */
-function errorMessage(e: unknown): unknown {
-  return typeof e === 'object' && e !== null && 'message' in e ? e.message : undefined;
-}
+import { errorInfo } from './errors';
 
 /* Baremul se deblochează în acelaşi moment cu subiectul: la startul simulării,
    pentru cine are acces. Înainte de start e închis pentru toată lumea, inclusiv
@@ -89,7 +85,7 @@ export async function applyBaremGate(user: Pick<User, 'uid' | 'email'> | null): 
     const snap = await getDoc(doc(db, 'users', user.uid));
     data = snap.exists() ? snap.data() : {};
   } catch (e) {
-    console.warn('[BaremGate] Nu s-a putut verifica statusul:', errorMessage(e));
+    console.warn('[BaremGate] Nu s-a putut verifica statusul:', errorInfo(e).message);
     showGate(`
       <div class="exam-gate-icon">⚠️</div>
       <h2 class="exam-gate-title">Nu am putut verifica accesul</h2>

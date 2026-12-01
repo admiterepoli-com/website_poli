@@ -13,6 +13,7 @@ import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { auth, db } from './app';
 import { closeModal, showStep } from './modal';
 import { STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from './offers';
+import { errorInfo } from './errors';
 
 /* ── Preţuri şi linkuri Gumroad ───────────────────────────────── */
 
@@ -22,15 +23,6 @@ export type { StudentPlusOffer } from './offers';
 
 function isBillingId(value: string | undefined): value is BillingId {
   return value !== undefined && Object.hasOwn(STUDENT_PLUS_OFFERS, value);
-}
-
-/** `code` and `message` of a caught value, for the log lines the legacy code printed. */
-function errorInfo(e: unknown): { code: unknown; message: unknown } {
-  if (typeof e !== 'object' || e === null) return { code: undefined, message: undefined };
-  return {
-    code: 'code' in e ? e.code : undefined,
-    message: 'message' in e ? e.message : undefined,
-  };
 }
 
 /* ── Butoane pricing index.html ───────────────────────────────── */

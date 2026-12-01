@@ -216,8 +216,18 @@ function isFlagSet(value: unknown): boolean {
   return value === 'true' || value === true;
 }
 
-function errorCode(error: unknown): unknown {
-  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+/**
+ * `code` of a caught value, same shape as `errorInfo` in `src/lib/firebase/errors.ts` (#142): a
+ * non-string `code` counts as absent. Kept here because the functions package deploys on its own
+ * and cannot import runtime code from the site.
+ */
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string'
+    ? error.code
+    : undefined;
 }
 
 function hasToDate(value: unknown): value is { toDate(): Date } {
