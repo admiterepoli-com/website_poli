@@ -12,11 +12,8 @@ import {
 } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
-import type { PaidSimulationId, UserDoc, UserStatus } from '../../shared/firestore.js';
+import type { UserDoc } from '../../shared/firestore.js';
 import { DATABASE_ID } from './gumroad.js';
-
-/** The historical trial values of `users.status` that expireTrialUsers moves to "free". */
-type TrialStatus = Extract<UserStatus, 'trial' | 'trial_pending'>;
 
 /** An update to users/{uid}, as the admin SDK writes it. */
 type UserUpdate = UpdateData<UserDoc<Timestamp>>;
@@ -30,37 +27,6 @@ function usersDb(): Firestore {
   const app = getApps().length === 0 ? initializeApp() : getApp();
   return getFirestore(app, DATABASE_ID);
 }
-
-// Migrare + expirare trial: 12 mai 2026, 10:00 EEST = 07:00 UTC
-// Adaugă simulare_09_05 la purchasedSimulations pentru userii cu trial/trial_pending
-// înainte de a le revoca statusul, astfel păstrând accesul la simularea cumpărată.
-export const expireTrialUsers = onSchedule(
-  { schedule: '0 7 12 5 *', timeZone: 'UTC' },
-  async () => {
-    const db = usersDb();
-    const trialStatuses: TrialStatus[] = ['trial', 'trial_pending'];
-    const snap = await db.collection('users').where('status', 'in', trialStatuses).get();
-
-    if (snap.empty) {
-      console.log('[expireTrialUsers] Niciun user trial/trial_pending de expirat.');
-      return;
-    }
-
-    const migrated: PaidSimulationId = 'simulare_09_05';
-    const batch = db.batch();
-    snap.docs.forEach((docSnap) => {
-      const update: UserUpdate = {
-        status: 'free',
-        purchasedSimulations: FieldValue.arrayUnion(migrated),
-      };
-      batch.update(docSnap.ref, update);
-    });
-    await batch.commit();
-    console.log(
-      `[expireTrialUsers] ${snap.docs.length} useri migrati → purchasedSimulations + free`,
-    );
-  },
-);
 
 // Expirare planuri fixe (preadmitere / admitere): zilnic la 00:10 ora României,
 // retrogradează la "free" userii plătiţi al căror accessUntil a trecut.

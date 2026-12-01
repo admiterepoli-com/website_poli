@@ -6,4 +6,4 @@
 // Every function is typed: the webhook in src/gumroad.ts, the scheduled jobs in
 // src/trials.ts.
 export { gumroadWebhook } from './gumroad.js';
-export { expireTrialUsers, expireFixedTermUsers } from './trials.js';
+export { expireFixedTermUsers } from './trials.js';
