@@ -4,6 +4,6 @@
 // here renames or deletes the function in Firebase on the next deploy.
 //
 // Every function is typed: the webhook in src/gumroad.ts, the scheduled jobs in
-// src/trials.ts. src/legacy.js is no longer loaded.
+// src/trials.ts.
 export { gumroadWebhook } from './gumroad.js';
 export { expireTrialUsers, expireFixedTermUsers } from './trials.js';
