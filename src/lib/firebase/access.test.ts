@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { UserDoc, UserStatus } from '../../types/firestore';
-import { hasSimulationAccess, isSaleClosed } from './access';
+import { hasSimulationAccess } from './access';
 
 const SIM = 'simulare-21-07';
 const OTHER_SIM = 'simulare_09_05';
@@ -130,20 +130,5 @@ describe('hasSimulationAccess', () => {
       const data: UserDoc = { status: 'free', accessUntil: past, purchasedSimulations: [SIM] };
       expect(hasSimulationAccess(data, SIM)).toBe(true);
     });
-  });
-});
-
-describe('isSaleClosed', () => {
-  it('is true for a simulation whose separate sale has ended', () => {
-    expect(isSaleClosed('simulare-21-07')).toBe(true);
-  });
-
-  it('is false for a simulation never sold separately, an unknown id or no id', () => {
-    expect(isSaleClosed('simulare_09_05')).toBe(false);
-    expect(isSaleClosed('necunoscut')).toBe(false);
-    expect(isSaleClosed('constructor')).toBe(false);
-    expect(isSaleClosed(null)).toBe(false);
-    expect(isSaleClosed(undefined)).toBe(false);
-    expect(isSaleClosed('')).toBe(false);
   });
 });
