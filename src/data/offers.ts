@@ -1,10 +1,9 @@
 /**
  * THE single source of every commercial value a person edits by hand (#144): Student Plus prices
- * and Gumroad products, and for each paid simulation its Gumroad page, price, start time and end
- * of sale. Change a price, URL or date here and nowhere else.
+ * and Gumroad products, and for each paid simulation its Gumroad page, price and start time. Change a price, URL or date here and nowhere else.
  *
- * Read by the plan picker (`lib/firebase/modal`, `lib/firebase/plans`), the landing pricing and
- * simulation cards, the profile page, the exam and barem gates, the archive lock on
+ * Read by the plan picker (`lib/firebase/modal`, `lib/firebase/plans`), the landing pricing
+ * card, the profile page, the exam gate, the archive lock on
  * `simulari.html`, the video catalog and the simulation data files.
  *
  * Unlike the rest of `src/data/` (one file per page), this file is shared on purpose. Keep it free
@@ -72,26 +71,10 @@ export interface PaidSimulationOffer {
   buyUrl: string | null;
   /** Price of the separate purchase in RON; `null` when there is none. */
   price: number | null;
-  /** When the simulation opens (`window.examGateStart`, barem `startsAt`, landing countdown). */
+  /** When the simulation opens (`window.examGateStart`, archive countdown). */
   startsAt: string;
   /** `startsAt` as the gates show it. */
   startsAtLabel: string;
-  /**
-   * When the separate sale stops and the barem becomes public (`isSaleClosed`, barem
-   * `data-reveal-after`, landing `PUBLIC_AT`). Absent = the sale never closes.
-   */
-  saleEndsAt?: string;
-  /** `saleEndsAt` as the barem gate shows it. */
-  saleEndsAtLabel?: string;
-  /** Wording of the landing simulation card (only for the simulation it advertises). */
-  landing?: {
-    /** Meta line under the description, e.g. `21 – 24 iulie 2026`. */
-    window: string;
-    /** `startsAt` in the CTA notes: `21 iulie la ora 17:00`. */
-    startsAt: string;
-    /** `saleEndsAt` in the CTA notes: `vineri, 24 iulie, ora 10:00`. */
-    saleEndsAt: string;
-  };
 }
 
 /**
@@ -109,18 +92,10 @@ export const PAID_SIMULATION_OFFERS = {
   },
   'simulare-21-07': {
     label: 'Simularea #4',
-    buyUrl: 'https://admiterepoli.gumroad.com/l/simulare-21-07',
-    price: 30,
+    buyUrl: null,
+    price: null,
     startsAt: '2026-07-21T17:00:00+03:00',
     startsAtLabel: '21 Iulie 2026, ora 17:00',
-    // UI gating only: the real stop is unpublishing the product on Gumroad.
-    saleEndsAt: '2026-07-24T10:00:00+03:00',
-    saleEndsAtLabel: '24 iulie, ora 10:00',
-    landing: {
-      window: '21 – 24 iulie 2026',
-      startsAt: '21 iulie la ora 17:00',
-      saleEndsAt: 'vineri, 24 iulie, ora 10:00',
-    },
   },
 } as const satisfies Record<PaidSimulationId, PaidSimulationOffer>;
 

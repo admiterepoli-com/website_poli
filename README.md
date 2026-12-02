@@ -118,9 +118,8 @@ Every commercial value lives in one file, `src/data/offers.ts`, and nowhere else
 
 - `STUDENT_PLUS_OFFERS`: Student Plus prices and Gumroad products (landing page, plan
   picker, profile page, every "Vezi Student Plus" button).
-- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, Gumroad page, price, start
-  time and end of sale (simulation gate, barem gate, archive lock and countdown on
-  `/simulari`, landing simulation card).
+- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, Gumroad page, price and start
+  time (simulation gate, archive lock and countdown on `/simulari`).
 
 ## Deployment
 

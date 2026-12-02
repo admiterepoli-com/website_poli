@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { UserDoc, UserStatus } from '../../types/firestore';
-import { hasSimulationAccess, isSaleClosed, SIMULATION_SALE_END } from './access';
+import { hasSimulationAccess } from './access';
 
 const SIM = 'simulare-21-07';
 const OTHER_SIM = 'simulare_09_05';
@@ -130,49 +130,5 @@ describe('hasSimulationAccess', () => {
       const data: UserDoc = { status: 'free', accessUntil: past, purchasedSimulations: [SIM] };
       expect(hasSimulationAccess(data, SIM)).toBe(true);
     });
-  });
-});
-
-describe('SIMULATION_SALE_END', () => {
-  it('holds the legacy sale window', () => {
-    expect(Object.keys(SIMULATION_SALE_END)).toEqual(['simulare-21-07']);
-    expect(SIMULATION_SALE_END[SIM]?.toISOString()).toBe('2026-07-24T07:00:00.000Z');
-  });
-});
-
-describe('isSaleClosed', () => {
-  const end = new Date('2026-07-24T10:00:00+03:00');
-
-  it('is open before the end of the sale', () => {
-    expect(isSaleClosed(SIM, new Date(end.getTime() - 1))).toBe(false);
-    expect(isSaleClosed(SIM, new Date('2026-07-21T09:00:00+03:00'))).toBe(false);
-  });
-
-  it('closes exactly at the end of the sale', () => {
-    expect(isSaleClosed(SIM, end)).toBe(true);
-  });
-
-  it('stays closed afterwards', () => {
-    expect(isSaleClosed(SIM, new Date(end.getTime() + 1))).toBe(true);
-    expect(isSaleClosed(SIM, new Date('2027-01-01T00:00:00Z'))).toBe(true);
-  });
-
-  it('a simulation without a sale window never closes', () => {
-    const farFuture = new Date('2099-01-01T00:00:00Z');
-    expect(isSaleClosed(OTHER_SIM, farFuture)).toBe(false);
-    expect(isSaleClosed('necunoscut', farFuture)).toBe(false);
-    expect(isSaleClosed('constructor', farFuture)).toBe(false);
-  });
-
-  it('a missing simulation id never closes', () => {
-    const farFuture = new Date('2099-01-01T00:00:00Z');
-    expect(isSaleClosed(null, farFuture)).toBe(false);
-    expect(isSaleClosed(undefined, farFuture)).toBe(false);
-    expect(isSaleClosed('', farFuture)).toBe(false);
-  });
-
-  it('uses the current time when none is given', () => {
-    expect(isSaleClosed(SIM)).toBe(new Date() >= end);
-    expect(isSaleClosed(OTHER_SIM)).toBe(false);
   });
 });

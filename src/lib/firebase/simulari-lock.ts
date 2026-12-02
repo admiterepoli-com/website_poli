@@ -9,7 +9,7 @@ import { doc, getDoc } from 'firebase/firestore';
 
 import { PAID_SIMULATION_OFFERS } from '../../data/offers';
 import type { PaidSimulationId, UserDoc } from '../../types/firestore';
-import { hasSimulationAccess, isSaleClosed } from './access';
+import { hasSimulationAccess } from './access';
 import { db } from './app';
 import { scheduleGateUnlock } from './exam-gate';
 import { errorInfo } from './errors';
@@ -114,9 +114,7 @@ export async function applySimulariPaidLinks(user: GateUser | null): Promise<voi
 }
 
 export function applySimulariLock(block: SimulariBlock, user: GateUser | null, isPaid: boolean): void {
-  const { header, dropdown, label, simId, unlocksAtTimestamp } = block;
-  // După închiderea vânzării separate rămâne doar ruta Student Plus.
-  const buyUrl = isSaleClosed(simId) ? null : block.buyUrl;
+  const { header, dropdown, label, buyUrl, unlocksAtTimestamp } = block;
 
   let originalHTML = originalDropdownHTML.get(dropdown);
   if (!originalHTML) {
@@ -132,7 +130,7 @@ export function applySimulariLock(block: SimulariBlock, user: GateUser | null, i
 
   // Înainte de start intrarea se vede în arhivă, dar închisă pentru toată lumea:
   // linkurile de barem/rezolvare n-au ce căuta la îndemână cât timp simularea
-  // nu a început. Acelaşi prag ca applyBaremGate şi ca gate-ul paginii de simulare.
+  // nu a început. Acelaşi prag ca gate-ul paginii de simulare.
   const beforeStart = !!unlocksAtTimestamp && new Date() < unlocksAtTimestamp;
 
   if (isPaid && !beforeStart) return;
