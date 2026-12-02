@@ -7,7 +7,7 @@ import type { PaidSimulationId, SimulationResultInput } from './firestore';
 
 interface BaremConfig {
   simId: PaidSimulationId;
-  /** Must equal the `examGateStart` of the matching simulation page. */
+  /** From `PAID_SIMULATION_OFFERS` in src/data/offers.ts, like the page's `examGateStart`. */
   startsAt: Date;
   startLabel: string;
   label?: string;

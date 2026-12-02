@@ -3,6 +3,7 @@
  * `allProblems.fizica` and `problemsMate` arrays, extracted verbatim). Paid simulation behind the
  * exam gate, with the choice between Mate + Informatică and Mate + Fizică.
  */
+import { PAID_SIMULATION_OFFERS } from '../offers';
 import { defineSimulation, FIZICA, INFO, LEGACY_DEADLINE_TIMER, LEGACY_RULES, MATE } from './_schema';
 
 const info = {
@@ -385,15 +386,18 @@ const mate = {
   ],
 } as const;
 
+const OFFER = PAID_SIMULATION_OFFERS['simulare-21-07'];
+
 export default defineSimulation({
   id: 'simulare-2026-07-21',
-  startsAt: '2026-07-21T17:00:00+03:00',
-  startsAtLabel: '21 Iulie 2026, ora 17:00',
+  // Start time, label and Gumroad page live in src/data/offers.ts (#144).
+  startsAt: OFFER.startsAt,
+  startsAtLabel: OFFER.startsAtLabel,
   access: {
     kind: 'paid',
     simulationId: 'simulare-21-07',
-    label: 'Simularea #4',
-    buyUrl: 'https://admiterepoli.gumroad.com/l/simulare-21-07',
+    label: OFFER.label,
+    buyUrl: OFFER.buyUrl,
   },
   trackSelection: true,
   tracks: [

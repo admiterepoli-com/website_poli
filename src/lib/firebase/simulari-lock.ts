@@ -7,6 +7,7 @@
 import type { User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 
+import { PAID_SIMULATION_OFFERS } from '../../data/offers';
 import type { PaidSimulationId, UserDoc } from '../../types/firestore';
 import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
@@ -47,22 +48,23 @@ const originalDropdownHTML = new WeakMap<HTMLElement, string>();
 
 // Simulările plătite listate în arhivă. `simId` = product_permalink-ul Gumroad.
 // `unlocksAtTimestamp` (opţional) = simulare încă nedeschisă: intrarea apare în arhivă, dar
-// cu lăcăt pentru toată lumea, inclusiv plătitori. Trebuie să rămână identic cu
-// window.examGateStart din pagina simulării şi cu startsAt din pagina de barem.
+// cu lăcăt pentru toată lumea, inclusiv plătitori. Dacă se pune, se ia din
+// PAID_SIMULATION_OFFERS[simId].startsAt (src/data/offers.ts), ca la gate şi barem.
+// `label` şi `buyUrl` vin tot de acolo (sursa unică, #144).
 export const PAID_SIMULATIONS: readonly PaidSimulationConfig[] = [
   {
     headerId: 'sim3-header',
     dropdownId: 'dropdown-arhiva-sim-3',
     simId: 'simulare_09_05',
-    label: 'Simularea #3',
-    buyUrl: null,
+    label: PAID_SIMULATION_OFFERS.simulare_09_05.label,
+    buyUrl: PAID_SIMULATION_OFFERS.simulare_09_05.buyUrl,
   },
   {
     headerId: 'sim4-header',
     dropdownId: 'dropdown-arhiva-sim-4',
     simId: 'simulare-21-07',
-    label: 'Simularea #4',
-    buyUrl: 'https://admiterepoli.gumroad.com/l/simulare-21-07',
+    label: PAID_SIMULATION_OFFERS['simulare-21-07'].label,
+    buyUrl: PAID_SIMULATION_OFFERS['simulare-21-07'].buyUrl,
   },
 ];
 

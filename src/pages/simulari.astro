@@ -17,6 +17,10 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Dropdown from '../components/Dropdown.astro';
+import { PAID_SIMULATION_OFFERS } from '../data/offers';
+
+/** Next simulation: its start time comes from src/data/offers.ts (#144). */
+const nextStart = PAID_SIMULATION_OFFERS['simulare-21-07'].startsAt;
 ---
 
 <BaseLayout
@@ -65,7 +69,7 @@ import Dropdown from '../components/Dropdown.astro';
                     <div class="sim-countdown-wrap">
                         <span class="sim-countdown-label">Următoarea simulare</span>
                         <a href="./simulare-2026-07-21" id="glass-countdown-btn" class="liquid-glass-btn locked"
-                           data-target="2026-07-21T17:00:00+03:00">
+                           data-target={nextStart}>
                             <span class="countdown-text" id="countdown-timer">Se calculează...</span>
                             <span class="ready-text" style="color: rgb(221, 221, 221);">Intră în Simulare &rarr;</span>
                         </a>

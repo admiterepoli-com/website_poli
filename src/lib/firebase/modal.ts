@@ -3,7 +3,12 @@
  * Extracted from `legacy/firebase-auth.js` (issue #20). The injected HTML is byte-identical to the
  * legacy one; do not reformat the template literal.
  */
-import { BILLING_IDS, STANDARD_PLAN_PRICE, STUDENT_PLUS_OFFERS, type StudentPlusOffer } from './offers';
+import {
+  BILLING_IDS,
+  STANDARD_PLAN_PRICE,
+  STUDENT_PLUS_OFFERS,
+  type StudentPlusOffer,
+} from '../../data/offers';
 
 /** The two error boxes of the modal: `#auth-error-login` and `#auth-error-register`. */
 export type AuthPanelId = 'login' | 'register';

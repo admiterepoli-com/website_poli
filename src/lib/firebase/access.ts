@@ -4,6 +4,7 @@
  * Pure functions: no Firebase import, no DOM. They decide from the `users/{uid}` document that the
  * caller has already read.
  */
+import { PAID_SIMULATION_OFFERS, type PaidSimulationOffer } from '../../data/offers';
 import { PAID_STATUSES, type UserDoc } from '../../types/firestore';
 
 /** Statuses that unlock all premium content, as plain strings so any stored value can be looked up. */
@@ -29,14 +30,13 @@ export function hasSimulationAccess(data: UserDoc | null | undefined, simId?: st
    „Cumpără acces" dispar din gate-ul paginii de simulare şi din arhiva de pe
    simulari.html. Cheia = product_permalink-ul Gumroad (window.simulationId).
    Atenţie: e doar gating de UI — oprirea reală a vânzării se face din Gumroad
-   (unpublish produs), altfel linkul direct rămâne funcţional. */
-export const SIMULATION_SALE_END: Readonly<Record<string, Date>> = {
-  // Vineri, 24 iulie 2026, ora 10:00 — acelaşi moment cu PUBLIC_AT din index.html
-  // şi cu data-reveal-after a blocului de arhivă din simulari.html. Cele trei
-  // trebuie să rămână identice: în clipa în care baremul devine public în arhivă,
-  // butoanele de cumpărare trebuie să dispară.
-  'simulare-21-07': new Date('2026-07-24T10:00:00+03:00'),
-};
+   (unpublish produs), altfel linkul direct rămâne funcţional.
+   Datele vin din `saleEndsAt` în src/data/offers.ts (sursa unică, #144). */
+export const SIMULATION_SALE_END: Readonly<Record<string, Date>> = Object.fromEntries(
+  Object.entries(PAID_SIMULATION_OFFERS).flatMap(([simId, offer]: [string, PaidSimulationOffer]) =>
+    offer.saleEndsAt === undefined ? [] : [[simId, new Date(offer.saleEndsAt)]],
+  ),
+);
 
 /**
  * Whether the sale window of `simId` has ended. Simulations without an entry in

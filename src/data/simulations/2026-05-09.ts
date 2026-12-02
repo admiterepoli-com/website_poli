@@ -3,6 +3,7 @@
  * `allProblems.fizica` and `problemsMate` arrays, extracted verbatim). Paid simulation behind the
  * exam gate, with the choice between Mate + Informatică and Mate + Fizică.
  */
+import { PAID_SIMULATION_OFFERS } from '../offers';
 import { defineSimulation, FIZICA, INFO, LEGACY_COUNTDOWN_TIMER, LEGACY_RULES, MATE } from './_schema';
 
 const info = {
@@ -363,10 +364,10 @@ const mate = {
 
 export default defineSimulation({
   id: 'simulare-2026-05-09',
-  // Decided in #137: the start is 10:00 (moved on the day). Legacy had two disagreeing fallbacks
-  // (10:10 in main.js, 9:50 in firebase-auth.js) and no value of its own.
-  startsAt: '2026-05-09T10:00:00+03:00',
-  startsAtLabel: '9 Mai 2026, ora 10:00',
+  // Start time lives in src/data/offers.ts (#144). Decided in #137: the start is 10:00 (moved on
+  // the day). Legacy had two disagreeing fallbacks (10:10 in main.js, 9:50 in firebase-auth.js).
+  startsAt: PAID_SIMULATION_OFFERS.simulare_09_05.startsAt,
+  startsAtLabel: PAID_SIMULATION_OFFERS.simulare_09_05.startsAtLabel,
   access: { kind: 'paid', simulationId: 'simulare_09_05' },
   trackSelection: true,
   tracks: [

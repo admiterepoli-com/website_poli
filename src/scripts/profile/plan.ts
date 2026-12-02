@@ -10,7 +10,7 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 
-import { STUDENT_PLUS_OFFERS } from '../../lib/firebase/offers';
+import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import type { BillingId, UserDoc } from '../../types/firestore';
 import { escHtml, formatRoDate, paidPlanOf, type PaidPlan } from './format';
 

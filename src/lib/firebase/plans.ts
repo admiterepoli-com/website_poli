@@ -12,14 +12,14 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { auth, db } from './app';
 import { closeModal, showStep } from './modal';
-import { STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from './offers';
+import { STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
 import { errorInfo } from './errors';
 
 /* ── Preţuri şi linkuri Gumroad ───────────────────────────────── */
 
-// The prices and Gumroad products live in `./offers`, which `./modal` also reads.
-export { STANDARD_PLAN_PRICE, STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from './offers';
-export type { StudentPlusOffer } from './offers';
+// The prices and Gumroad products live in `src/data/offers.ts`, which `./modal` also reads.
+export { STANDARD_PLAN_PRICE, STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
+export type { StudentPlusOffer } from '../../data/offers';
 
 function isBillingId(value: string | undefined): value is BillingId {
   return value !== undefined && Object.hasOwn(STUDENT_PLUS_OFFERS, value);

@@ -12,10 +12,8 @@ import { doc, getDoc } from 'firebase/firestore';
 import type { UserDoc } from '../../types/firestore';
 import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
-import { STUDENT_PLUS_OFFERS } from './offers';
+import { STUDENT_PLUS_URL } from '../../data/offers';
 import { errorInfo } from './errors';
-
-export const STUDENT_PLUS_URL: string = STUDENT_PLUS_OFFERS.monthly.gumroadUrl;
 
 /* Deblocare automată la ora de start, fără refresh manual. Un singur timer activ
    pe pagină — applyExamGate poate fi re-apelat la fiecare schimbare de stare auth.
