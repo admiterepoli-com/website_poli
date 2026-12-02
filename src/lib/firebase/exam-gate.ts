@@ -10,7 +10,7 @@ import type { User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 
 import type { UserDoc } from '../../types/firestore';
-import { hasSimulationAccess } from './access';
+import { hasSimulationAccess, isSaleClosed } from './access';
 import { db } from './app';
 import { STUDENT_PLUS_URL } from '../../data/offers';
 import { errorInfo } from './errors';
@@ -49,6 +49,7 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
   const simLabel = window.simulationLabel ?? 'Această simulare';
   const buyUrl = window.simulationBuyUrl ?? STUDENT_PLUS_URL;
   const buyLabel = window.simulationBuyUrl ? 'Cumpără acces la simulare' : 'Cumpără acces Student Plus';
+  const saleClosed = isSaleClosed(simId);
 
   function showGate(html: string): void {
     if (!content || !gate) return;
@@ -92,7 +93,11 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
         <p class="exam-gate-desc">Această simulare este disponibilă membrilor <strong>Student Plus</strong> sau celor care au cumpărat accesul separat.<br>Autentifică-te dacă ai deja acces.</p>
         <div class="exam-gate-actions">
           <button class="exam-gate-btn" onclick="openModal()">Autentifică-te</button>
-          <a class="exam-gate-btn exam-gate-btn-outline" href="${buyUrl}" target="_blank" rel="noopener">Cumpără acces</a>
+          ${
+            saleClosed
+              ? `<a class="exam-gate-btn exam-gate-btn-outline" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">Vezi Student Plus</a>`
+              : `<a class="exam-gate-btn exam-gate-btn-outline" href="${buyUrl}" target="_blank" rel="noopener">Cumpără acces</a>`
+          }
         </div>
       </div>`);
     return;
@@ -111,11 +116,18 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
         <div class="exam-gate-inner">
           <div class="exam-gate-icon">🔒</div>
           <h2 class="exam-gate-title">Acces restricționat</h2>
-          <p class="exam-gate-desc">${simLabel} este inclusă în abonamentul <strong>Student Plus</strong> sau poate fi cumpărată separat, cu acces permanent.</p>
+          ${
+            saleClosed
+              ? `<p class="exam-gate-desc">Vânzarea separată pentru ${simLabel} s-a încheiat. Simularea rămâne inclusă în abonamentul <strong>Student Plus</strong>.</p>
+               <div class="exam-gate-actions">
+                 <a class="exam-gate-btn" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">Vezi Student Plus</a>
+               </div>`
+              : `<p class="exam-gate-desc">${simLabel} este inclusă în abonamentul <strong>Student Plus</strong> sau poate fi cumpărată separat, cu acces permanent.</p>
                <div class="exam-gate-actions">
                  <a class="exam-gate-btn" href="${buyHref}" target="_blank" rel="noopener">${buyLabel}</a>
                  ${window.simulationBuyUrl ? `<a class="exam-gate-btn exam-gate-btn-outline" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">Vezi Student Plus</a>` : ''}
-               </div>
+               </div>`
+          }
         </div>`);
     }
   } catch (e) {

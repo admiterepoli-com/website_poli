@@ -75,6 +75,11 @@ export interface PaidSimulationOffer {
   startsAt: string;
   /** `startsAt` as the gates show it. */
   startsAtLabel: string;
+  /**
+   * The separate sale is over: the simulation gate shows only the Student Plus route
+   * ("Vânzarea separată … s-a încheiat", "Vezi Student Plus"). Absent = never sold separately.
+   */
+  saleEnded?: true;
 }
 
 /**
@@ -96,6 +101,7 @@ export const PAID_SIMULATION_OFFERS = {
     price: null,
     startsAt: '2026-07-21T17:00:00+03:00',
     startsAtLabel: '21 Iulie 2026, ora 17:00',
+    saleEnded: true,
   },
 } as const satisfies Record<PaidSimulationId, PaidSimulationOffer>;
 

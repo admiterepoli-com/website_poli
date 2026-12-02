@@ -4,6 +4,7 @@
  * Pure functions: no Firebase import, no DOM. They decide from the `users/{uid}` document that the
  * caller has already read.
  */
+import { PAID_SIMULATION_OFFERS, type PaidSimulationOffer } from '../../data/offers';
 import { PAID_STATUSES, type UserDoc } from '../../types/firestore';
 
 /** Statuses that unlock all premium content, as plain strings so any stored value can be looked up. */
@@ -23,4 +24,11 @@ export function hasSimulationAccess(data: UserDoc | null | undefined, simId?: st
   if (paidStatuses.includes(status)) return true;
   const purchased: unknown = data?.purchasedSimulations;
   return !!simId && Array.isArray(purchased) && purchased.includes(simId);
+}
+
+/** Whether the separate sale of `simId` is over (`saleEnded` in src/data/offers.ts). */
+export function isSaleClosed(simId?: string | null): boolean {
+  if (!simId || !Object.hasOwn(PAID_SIMULATION_OFFERS, simId)) return false;
+  const offers: Readonly<Record<string, PaidSimulationOffer>> = PAID_SIMULATION_OFFERS;
+  return offers[simId]?.saleEnded === true;
 }
