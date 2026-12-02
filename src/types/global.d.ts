@@ -5,19 +5,6 @@
 import type renderMathInElement from 'katex/contrib/auto-render';
 import type { PaidSimulationId, SimulationResultInput } from './firestore';
 
-interface BaremConfig {
-  simId: PaidSimulationId;
-  /** From `PAID_SIMULATION_OFFERS` in src/data/offers.ts, like the page's `examGateStart`. */
-  startsAt: Date;
-  startLabel: string;
-  label?: string;
-  buyUrl?: string | null;
-  /** Relative URL of the matching simulation page. */
-  simUrl?: string;
-  /** When the barem becomes public, as shown to the visitor. */
-  publicLabel?: string;
-}
-
 declare global {
   interface Window {
     /** Google Analytics queue and helper (set by the inline gtag snippet). */
@@ -32,9 +19,6 @@ declare global {
     simulationId?: PaidSimulationId;
     simulationLabel?: string;
     simulationBuyUrl?: string;
-
-    /** Set in the <head> of a gated barem page. */
-    baremConfig?: BaremConfig;
 
     /** Exposed by the auth module for inline handlers and simulation pages. */
     openModal?: () => void;

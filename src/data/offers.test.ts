@@ -50,17 +50,10 @@ describe('PAID_SIMULATION_OFFERS', () => {
   const offers: [string, PaidSimulationOffer][] = Object.entries(PAID_SIMULATION_OFFERS);
 
   it.each(offers)('%s has instants with an explicit offset that parse as dates', (_, offer) => {
-    for (const at of [offer.startsAt, offer.saleEndsAt]) {
-      if (at === undefined) continue;
+    for (const at of [offer.startsAt]) {
       expect(at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
       expect(Number.isNaN(Date.parse(at))).toBe(false);
     }
-  });
-
-  it.each(offers)('%s closes its sale after it starts', (_, offer) => {
-    if (offer.saleEndsAt === undefined) return;
-    expect(Date.parse(offer.saleEndsAt)).toBeGreaterThan(Date.parse(offer.startsAt));
-    expect(offer.saleEndsAtLabel).toBeDefined();
   });
 
   it.each(offers)('%s sells separately only with both a Gumroad page and a price', (simId, offer) => {

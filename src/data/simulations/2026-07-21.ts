@@ -390,15 +390,10 @@ const OFFER = PAID_SIMULATION_OFFERS['simulare-21-07'];
 
 export default defineSimulation({
   id: 'simulare-2026-07-21',
-  // Start time, label and Gumroad page live in src/data/offers.ts (#144).
+  // Start time and label live in src/data/offers.ts (#144).
   startsAt: OFFER.startsAt,
   startsAtLabel: OFFER.startsAtLabel,
-  access: {
-    kind: 'paid',
-    simulationId: 'simulare-21-07',
-    label: OFFER.label,
-    buyUrl: OFFER.buyUrl,
-  },
+  access: { kind: 'paid', simulationId: 'simulare-21-07', label: OFFER.label },
   trackSelection: true,
   tracks: [
     {

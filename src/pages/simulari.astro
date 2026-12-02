@@ -7,9 +7,9 @@
  *   sections are copied as they are.
  * - The scripts legacy main.js ran here are loaded once through the
  *   `scripts` slot, before the auth module as on the legacy page: dropdown
- *   toggle, the countdown button (`#glass-countdown-btn`, target from its
- *   `data-target`) and the scheduled reveal.
- * - The paid / locked / sale-closed states of the archive entries are set by
+ *   toggle and the countdown button (`#glass-countdown-btn`, target from its
+ *   `data-target`).
+ * - The paid / locked states of the archive entries are set by
  *   `applySimulariPaidLinks` (src/lib/firebase/simulari-lock.ts), which the
  *   auth module from BaseLayout runs, using the header and dropdown ids.
  *
@@ -83,12 +83,6 @@ const nextStart = PAID_SIMULATION_OFFERS['simulare-21-07'].startsAt;
                     </div>
 
                     <div class="set-container">
-                        <!-- Intrarea de arhivă pentru Simularea #4 e vizibilă permanent, cu lăcăt.
-                             applySimulariLock decide ce se vede înăuntru: 🕐 până pe 21 iulie la
-                             17:00 (închis pentru toţi, inclusiv plătitori), apoi 🔒 doar pentru
-                             neplătitori. Pe 24 iulie la 10:00 baremul devine public.
-                             Fără firebase-auth.js linkurile rămân la vedere — de aceea subiectul
-                             şi baremul au gate propriu pe pagina lor. -->
                         <Dropdown set="arhiva-sim-4" headerId="sim4-header" label="Simulare #4 — 21–24 Iulie 2026"
                             bodyStyle="display: flex; justify-content: center; margin: 0; padding: 0;">
                                 <section style="display: flex; flex-direction: column; align-items: center;">
@@ -167,9 +161,7 @@ const nextStart = PAID_SIMULATION_OFFERS['simulare-21-07'].startsAt;
     <script>
       import { initDropdowns } from '../scripts/dropdown';
       import { initCountdown } from '../scripts/countdown';
-      import { initScheduledReveal } from '../scripts/reveal';
 
-      initScheduledReveal();
       initCountdown();
       initDropdowns();
     </script>

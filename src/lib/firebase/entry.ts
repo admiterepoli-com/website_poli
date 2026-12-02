@@ -12,7 +12,6 @@ import { onAuthStateChanged } from 'firebase/auth';
 
 import { auth } from './app';
 import { injectNavButton, injectMobileAuthItem, updateNavButton, bindAuthHandlers } from './auth';
-import { applyBaremGate } from './barem-gate';
 import { applyExamGate } from './exam-gate';
 import { injectModal, openModal, closeModal, showStep, clearError, onPlanStepShown } from './modal';
 import { updatePricingButtons, updatePlanHighlight, bindPlanPicker, openUpgradeModal } from './plans';
@@ -118,12 +117,7 @@ function init(): void {
     updateNavButton(user);
     // Not awaited, as in the legacy code: the gates below must not wait for the profile sync.
     if (user) void syncUserToFirestore(user, 'standard', 'monthly');
-    await Promise.all([
-      updatePricingButtons(user),
-      applyExamGate(user),
-      applySimulariPaidLinks(user),
-      applyBaremGate(user),
-    ]);
+    await Promise.all([updatePricingButtons(user), applyExamGate(user), applySimulariPaidLinks(user)]);
   });
 
   // Expune openUpgradeModal global pentru alte pagini (ex: exercitii-video)
