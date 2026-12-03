@@ -1216,17 +1216,6 @@
   color: var(--lp-resurse-info);
 }
 
-.lp-body .resurse-subtitle {
-  color: var(--lp-text-soft);
-}
-
-/* Section header — remove old border, add spacing */
-.lp-body .resurse-header {
-  border-bottom: none !important;
-  padding-bottom: 1rem;
-  gap: 1rem;
-}
-
 /* Section icon — cartoonish colored box */
 .lp-body .resurse-icon-mate {
   background: rgba(130, 141, 248, 0.12) !important;
@@ -1353,13 +1342,6 @@
 
 .lp-body .sim-archive-header h3 {
   color: var(--lp-text-soft);
-}
-
-.lp-body .sim-archive-badge {
-  background: var(--lp-links-pill-bg);
-  border: 2px solid var(--lp-archive-badge-border);
-  border-radius: 999px;
-  box-shadow: 0 2px 0 var(--lp-archive-badge-shadow);
 }
 
 .lp-body .sim-archive-empty {

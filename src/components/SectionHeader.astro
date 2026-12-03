@@ -1,0 +1,58 @@
+---
+/**
+ * Header of a section on a navbar page: an icon box, then the section title
+ * and an optional line under it. Used for the subject sections on Resurse
+ * and the university sections on Subiecte.
+ *
+ *   <SectionHeader title="Resurse Fizică" subtitle="Playlist-uri video …"
+ *     iconClass="resurse-icon-fizica" titleClass="resurse-title-fizica">
+ *     <svg …/>
+ *   </SectionHeader>
+ *
+ *   <SectionHeader as="div" compact title="Politehnica București" iconStyle="color: #5b9cf6;">
+ *     <svg …/>
+ *   </SectionHeader>
+ *
+ * renders
+ *
+ *   <div class="section-header [section-header--compact]">
+ *     <span class="section-header-icon …">…icon…</span>
+ *     <div class="section-header-text">
+ *       <h2 class="section-header-title …">…title…</h2>
+ *       <p class="section-header-subtitle">…subtitle…</p>
+ *     </div>
+ *   </div>
+ *
+ * `as` keeps each page's legacy title tag (an <h2> on Resurse, a plain <div>
+ * on Subiecte), so the heading outline does not change. `compact` is the
+ * smaller Subiecte look (36px icon, 1.2rem title, no subtitle). The look is
+ * in the "Section headers" block of src/styles/13-page-top.css; per-subject
+ * colours come from `iconClass` / `titleClass` / `iconStyle`.
+ */
+interface Props {
+  title: string;
+  subtitle?: string | undefined;
+  /** Tag of the title. Default `h2`. */
+  as?: 'h2' | 'div' | undefined;
+  /** The smaller look used on Subiecte. */
+  compact?: boolean | undefined;
+  /** Extra class names on the icon box (colours). */
+  iconClass?: string | undefined;
+  /** Inline style of the icon box (e.g. its colour). */
+  iconStyle?: string | undefined;
+  /** Extra class names on the title (colours). */
+  titleClass?: string | undefined;
+}
+
+const { title, subtitle, as: Tag = 'h2', compact = false, iconClass, iconStyle, titleClass } = Astro.props;
+---
+
+<div class:list={['section-header', { 'section-header--compact': compact }]}>
+  <span class:list={['section-header-icon', iconClass]} style={iconStyle}>
+    <slot />
+  </span>
+  <div class="section-header-text">
+    <Tag class:list={['section-header-title', titleClass]}>{title}</Tag>
+    {subtitle && <p class="section-header-subtitle">{subtitle}</p>}
+  </div>
+</div>

@@ -2,10 +2,10 @@
 /**
  * Ported from legacy/exercitii-video.html.
  *
- * Differences of the legacy page that BaseLayout props reproduce: no cookie
- * consent script (`cookieConsent={false}`), no WhatsApp popup, alt texts on
- * the footer icons, and its own font link (DM Sans + Plus Jakarta Sans, in the
- * head slot with `fonts="none"`).
+ * Differences of the legacy page that BaseLayout props reproduce: no WhatsApp
+ * popup, alt texts on the footer icons, and its own font link (DM Sans + Plus
+ * Jakarta Sans, in the head slot with `fonts="none"`). Unlike the legacy page
+ * it shows the cookie consent banner, like every other page.
  *
  * - The 700-line page <style> is kept unchanged in
  *   src/styles/pages/exercitii-video.css, imported after BaseLayout so Astro
@@ -24,18 +24,17 @@ import '../styles/pages/exercitii-video.css';
   title="Exerciții Video · AdmiterePoli"
   description="Exerciții video pas cu pas pentru admiterea la Politehnica București — matematică și informatică."
   fonts="none"
-  cookieConsent={false}
   popup={false}
   footerIconAlt
 >
   <Fragment slot="head">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   </Fragment>
         <main>
             <div class="grid-main-content">
 
                 <!-- Hero -->
-                <div class="ev-hero">
+                <div class="ev-hero page-top">
                     <div class="ev-hero-grain" aria-hidden="true"></div>
                     <div class="ev-hero-inner">
                         <div class="ev-hero-text">

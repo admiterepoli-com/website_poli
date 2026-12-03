@@ -535,7 +535,9 @@ header.scrolled { background: transparent; }
   main {
     grid-template-columns: 1fr;
     grid-template-areas: "main-content";
-    padding: 0.75rem 0.5rem;
+    /* Side inset: the phone gutter (--page-gutter-mobile, 13-page-top.css).
+       Only pages without .lp-body; `.lp-body main` has padding 0 !important. */
+    padding: 0.75rem var(--page-gutter-mobile);
   }
   
   .hero h1 {
@@ -945,6 +947,13 @@ header.scrolled { background: transparent; }
   }
 
   .hero-comparatie h1 { font-size: 1.9rem; }
+    /* Cards that sit straight in .grid-main-content (no .container) take the
+       phone gutter as margin: cti-vs-is / etti-vs-cti cards, and the barem
+       table between the containers on barem-simulare-admiterepoli-*. */
+    .grid-main-content > :is(.hero-comparatie, .section-card, .barem-table-wrapper) {
+        margin-left: var(--page-gutter-mobile);
+        margin-right: var(--page-gutter-mobile);
+    }
     .triple-grid, .materii-grid { grid-template-columns: 1fr; }
     .section-card { padding: 1.5rem 1.2rem; }
     .cta-back { flex-direction: column; text-align: center; }

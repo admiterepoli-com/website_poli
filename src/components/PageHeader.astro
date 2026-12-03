@@ -1,0 +1,36 @@
+---
+/**
+ * Title and subtitle at the top of the navbar pages (Informații, Subiecte,
+ * Resurse, Simulări):
+ *
+ *   <PageHeader title="Resurse pentru admitere" subtitle="Materialele care …" />
+ *
+ * renders
+ *
+ *   <div class="page-header">
+ *     <h1>…title…</h1>
+ *     <p class="page-subtitle">…subtitle…</p>
+ *   </div>
+ *
+ * Its look (size, colour, spacing) is in the "Title" / "Subtitle" blocks of
+ * src/styles/13-page-top.css, driven by the --page-title-* and
+ * --page-subtitle-* variables; Exerciții video's hero reads the same
+ * variables. On Simulări it sits inside `.sim-start`, which adds the entry
+ * animation and the side inset.
+ *
+ * No <style> here, so the markup carries no scoped-style attributes.
+ */
+interface Props {
+  /** Text of the page's <h1>. */
+  title: string;
+  /** Text of the paragraph under the title. */
+  subtitle: string;
+}
+
+const { title, subtitle } = Astro.props;
+---
+
+<div class="page-header">
+  <h1>{title}</h1>
+  <p class="page-subtitle">{subtitle}</p>
+</div>

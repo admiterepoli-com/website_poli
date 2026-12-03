@@ -1,0 +1,50 @@
+---
+/**
+ * One entry of the "Simulări anterioare" archive on /simulari: a <Dropdown>
+ * whose section lists the subject, answer key and solution links. Data comes
+ * from src/data/sim-archive.ts; layout is in the `.sim-archive-entry` rules of
+ * 05-newsletter-popup-dark-cartoonish.css.
+ *
+ * Kept for the archive lock (src/lib/firebase/simulari-lock.ts): the header id
+ * on paid entries, the bold label (it gets the 🔒 / 🕐 badge) and the
+ * `.sub-links` wrapper (replaced by the lock card).
+ */
+import Dropdown from './Dropdown.astro';
+import type { SimArchiveItem } from '../data/sim-archive';
+
+interface Props {
+  entry: SimArchiveItem;
+}
+
+const { entry } = Astro.props;
+const n = entry.number;
+const links = [
+  { name: 'Subiect', href: `./${entry.slug}` },
+  { name: 'Barem', href: `./barem-simulare-admiterepoli-${n}` },
+  { name: 'Rezolvare', href: `./rezolvare-simulare-admiterepoli-${n}` },
+];
+---
+
+<Dropdown
+  set={`arhiva-sim-${n}`}
+  headerId={entry.paid ? `sim${n}-header` : undefined}
+  label={`Simulare #${n} — ${entry.date}`}
+>
+  <section class="sim-archive-entry">
+    <h3>{entry.title}</h3>
+    <div class="sim-archive-entry-links">
+      {links.map((link) => (
+        <>
+          <p>
+            <em>{link.name}:</em>
+          </p>
+          <span class="links">
+            <a href={link.href} target="_blank">
+              Apasă aici
+            </a>
+          </span>
+        </>
+      ))}
+    </div>
+  </section>
+</Dropdown>

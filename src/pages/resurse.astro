@@ -1,35 +1,41 @@
 ---
 /**
  * Ported from legacy/resurse.html. The page is static: <main> is copied as
- * it is. None of the content components match its markup (resurse-header,
- * resurse-grid, resurse-card are specific to this page), so none are used.
- * Defaults of BaseLayout match the legacy page (lp-body lp-dark, Plus Jakarta
- * Sans, WhatsApp popup with the weekly <noscript> text). No inline <style>
- * and no page script.
+ * it is, except the page title (<PageHeader>) and the three subject headers
+ * (<SectionHeader>, shared with /subiecte). resurse-grid and resurse-card
+ * are specific to this page.
+ * Defaults of BaseLayout match the legacy page (lp-body lp-dark, WhatsApp
+ * popup with the weekly <noscript> text). `fonts="none"`: the only web fonts
+ * the page renders (Source Sans Pro, JetBrains Mono) come from
+ * src/styles/00-base.css. No inline <style> and no page script.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHeader from '../components/PageHeader.astro';
+import SectionHeader from '../components/SectionHeader.astro';
 ---
 
 <BaseLayout
+  fonts="none"
   title="Resurse — AdmiterePoli"
   description="Materialele care ne-au ajutat cel mai mult în pregătirea pentru admitere."
 >
         <main>
             <div class="grid-main-content">
-                <div class="container">
-                    <div class="info-page-header">
-                        <h1>Resurse pentru admitere</h1>
-                        <p class="info-page-subtitle">Materialele care ne-au ajutat cel mai mult în pregătire — selectate pentru claritate și eficiență. Multe acoperă capitole ce nu sunt predate la liceu, dar esențiale pentru examen.</p>
-                    </div>
+                <div class="container page-top">
+                    <PageHeader
+                        title="Resurse pentru admitere"
+                        subtitle="Materialele care ne-au ajutat cel mai mult în pregătire — selectate pentru claritate și eficiență. Multe acoperă capitole ce nu sunt predate la liceu, dar esențiale pentru examen."
+                    />
 
                     <!-- MATEMATICĂ -->
-                    <div class="resurse-header">
-                        <div class="resurse-header-icon resurse-icon-mate">∫</div>
-                        <div>
-                            <h2 class="resurse-title resurse-title-mate">Resurse Matematică</h2>
-                            <p class="resurse-subtitle">Videoclipuri și culegeri pentru capitolele care apar frecvent la admitere.</p>
-                        </div>
-                    </div>
+                    <SectionHeader
+                        title="Resurse Matematică"
+                        subtitle="Videoclipuri și culegeri pentru capitolele care apar frecvent la admitere."
+                        iconClass="resurse-icon-mate"
+                        titleClass="resurse-title-mate"
+                    >
+                        ∫
+                    </SectionHeader>
 
                     <div class="resurse-grid">
                         <div class="resurse-card" style="--card-accent: #828df8; --card-shadow: #3730a3;">
@@ -90,15 +96,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     </div>
 
                     <!-- INFORMATICĂ -->
-                    <div class="resurse-header" style="margin-top: 3rem;">
-                        <div class="resurse-header-icon resurse-icon-info">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                        </div>
-                        <div>
-                            <h2 class="resurse-title resurse-title-info">Resurse Informatică</h2>
-                            <p class="resurse-subtitle">Algoritmi, combinatorică, programare dinamică și grafuri — tot ce apare la examen.</p>
-                        </div>
-                    </div>
+                    <SectionHeader
+                        title="Resurse Informatică"
+                        subtitle="Algoritmi, combinatorică, programare dinamică și grafuri — tot ce apare la examen."
+                        iconClass="resurse-icon-info"
+                        titleClass="resurse-title-info"
+                    >
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    </SectionHeader>
 
                     <div class="resurse-grid">
                         <div class="resurse-card" style="--card-accent: #4db6ac; --card-shadow: #1a6b64;">
@@ -174,15 +179,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     </div>
 
                     <!-- FIZICĂ -->
-                    <div class="resurse-header" style="margin-top: 3rem;">
-                        <div class="resurse-header-icon resurse-icon-fizica">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="10" ry="3.5"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-60 12 12)"/></svg>
-                        </div>
-                        <div>
-                            <h2 class="resurse-title resurse-title-fizica">Resurse Fizică</h2>
-                            <p class="resurse-subtitle">Playlist-uri video cu teoria și problemele esențiale pentru admitere.</p>
-                        </div>
-                    </div>
+                    <SectionHeader
+                        title="Resurse Fizică"
+                        subtitle="Playlist-uri video cu teoria și problemele esențiale pentru admitere."
+                        iconClass="resurse-icon-fizica"
+                        titleClass="resurse-title-fizica"
+                    >
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="10" ry="3.5"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-60 12 12)"/></svg>
+                    </SectionHeader>
 
                     <div class="resurse-grid">
                         <!-- Mecanică — 15 videos -->
