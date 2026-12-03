@@ -1,0 +1,23 @@
+---
+/**
+ * The down chevron at the right of an expandable card's trigger (info cards
+ * on `informatii`, year cards on `subiecte`). It turns over while the card is
+ * open (`[aria-expanded="true"] > .chevron` in 11-cookie-consent-banner.css).
+ * A <span>, so it is valid inside the <p> trigger of <Dropdown>.
+ */
+---
+
+<span class="chevron" aria-hidden="true">
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <polyline points="6 9 12 15 18 9"></polyline>
+  </svg>
+</span>

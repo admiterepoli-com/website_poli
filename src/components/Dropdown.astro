@@ -3,12 +3,15 @@
  * Collapsible year / session entry used on `subiecte` and `simulari`:
  * a clickable header, followed by the section it opens.
  *
- *   <p class="subiecte-box" data-set="X">…header…</p>
+ *   <p class="subiecte-box" data-set="X" role="button" tabindex="0"
+ *      aria-expanded="false" aria-controls="dropdown-X">…header…</p>
  *   <div class="dropdown-section" id="dropdown-X">
  *     <div class="sub-links">…body…</div>
  *   </div>
  *
- * The markup is the legacy one; the CSS, `src/scripts/dropdown.ts` and the
+ * The trigger attributes come from `dropdownTriggerAttrs` in
+ * `src/scripts/dropdown.ts`, the toggle logic shared with the info cards on
+ * `informatii`. The markup is otherwise the legacy one; the CSS, the script and the
  * auth script (which locks the simulation archive by header and section id)
  * all depend on these class names, the `data-set` / `dropdown-<set>` pair and
  * the `.sub-links` wrapper.
@@ -16,18 +19,18 @@
  * The two legacy usages differ only in attributes:
  * - `subiecte`: header class `subiecte-box year-card`, the same `--card-accent`
  *   / `--card-shadow` inline style on header and section, header content
- *   passed through the `header` slot (year, description, badge, chevron).
+ *   passed through the `header` slot (year, description, badge, <Chevron />).
  *
  *     <Dropdown set="2026" headerClass="year-card" style="--card-accent: #34d399; --card-shadow: #1a7a56;">
  *       <Fragment slot="header">…spans…</Fragment>
  *       <section>…</section>
  *     </Dropdown>
  *
- * - `simulari`: plain header with a bold label, an optional header id
- *   (`sim3-header`, `sim4-header`) and an inline style on `.sub-links`.
+ * - `simulari`: plain header with a bold label and an optional header id
+ *   (`sim3-header`, `sim4-header`), through `SimArchiveEntry.astro`; the
+ *   archive styles `.sub-links` from `.sim-archive`.
  *
- *     <Dropdown set="arhiva-sim-4" headerId="sim4-header" label="Simulare #4 — 21–24 Iulie 2026"
- *       bodyStyle="display: flex; justify-content: center; margin: 0; padding: 0;">
+ *     <Dropdown set="arhiva-sim-4" headerId="sim4-header" label="Simulare #4 — 21–24 Iulie 2026">
  *       <section>…</section>
  *     </Dropdown>
  *
@@ -45,6 +48,8 @@
  *       </script>
  *     </Fragment>
  */
+import { dropdownPanelId, dropdownTriggerAttrs } from '../scripts/dropdown';
+
 interface Props {
   /** Value of `data-set` on the header; the section gets the id `dropdown-<set>`. */
   set: string;
@@ -56,19 +61,17 @@ interface Props {
   headerId?: string | undefined;
   /** Inline style repeated on the header and on the section (the card colours on `subiecte`). */
   style?: string | undefined;
-  /** Inline style of the `.sub-links` wrapper. */
-  bodyStyle?: string | undefined;
 }
 
-const { set, label, headerClass, headerId, style, bodyStyle } = Astro.props;
+const { set, label, headerClass, headerId, style } = Astro.props;
 const headerClasses = headerClass ? `subiecte-box ${headerClass}` : 'subiecte-box';
 ---
 
-<p class={headerClasses} data-set={set} id={headerId} style={style}>
+<p class={headerClasses} {...dropdownTriggerAttrs(set)} id={headerId} style={style}>
   <slot name="header">{label && <strong>{label}</strong>}</slot>
 </p>
-<div class="dropdown-section" id={`dropdown-${set}`} style={style}>
-  <div class="sub-links" style={bodyStyle}>
+<div class="dropdown-section" id={dropdownPanelId(set)} style={style}>
+  <div class="sub-links">
     <slot />
   </div>
 </div>

@@ -1,0 +1,407 @@
+/*
+ * Shared layout of the five navbar pages (Informații, Subiecte, Resurse,
+ * Simulări, Exerciții video). Change a variable below to change every page
+ * at once.
+ *
+ * The first block of each page carries the class `page-top`. On four pages
+ * it is the `.container` that holds the whole page; on Exerciții video it is
+ * the hero card, followed by the `.ev-catalog` block.
+ *
+ * Vertical rhythm, top to bottom:
+ *   navbar → title            --page-title-gap
+ *   title → subtitle          --page-subtitle-gap
+ *   subtitle → first section  --page-header-gap   (the Resurse spacing)
+ *   section → section         --section-gap       (the Resurse spacing)
+ *   last block → footer       --page-bottom-gap   (the Informații spacing)
+ * Each gap is the whole distance between the two boxes: the blocks around it
+ * add no padding or margin of their own there.
+ *
+ * Title size, weight and letter-spacing follow the Simulări title: 2.8rem,
+ * 2rem at ≤768px, 1.6rem at ≤480px; weight 700, letter-spacing -0.5px. Title and subtitle look the same on all five pages; Exerciții
+ * video keeps its own fonts, its left alignment inside the hero card and the
+ * accent colour of <em>video</em>.
+ *
+ * Specificity: src/styles/pages/exercitii-video.css is bundled after this
+ * file, and 01-badge.css / 11-cookie-consent-banner.css hold `.lp-body …`
+ * rules, some with !important. The selectors below start with
+ * `.grid-main-content >` or `.lp-body` to win, and use !important only where
+ * the rule they replace has it.
+ */
+:root {
+  /* Title */
+  --page-title-gap: 2.5rem;
+  --page-title-size: 2.8rem;
+  --page-title-size-tablet: 2rem;
+  --page-title-size-mobile: 1.6rem;
+  --page-title-line-height: 1.6;
+  --page-title-weight: 700;
+  --page-title-letter-spacing: -0.5px;
+  /* Exerciții video: its title always breaks onto two lines (forced <br>),
+     so it keeps the tight leading of the legacy hero instead of 1.6. */
+  --ev-title-line-height: 1.12;
+
+  /* Subtitle under the title */
+  --page-subtitle-gap: 0.75rem;
+  --page-subtitle-size: 1.05rem;
+  --page-subtitle-line-height: 1.6;
+  --page-subtitle-max-width: 600px;
+
+  /* Vertical spacing */
+  --page-header-gap: 1rem;
+  --section-gap: 3rem;
+  --page-bottom-gap: 4rem;
+
+  /* Left/right inset of the content (the `.container` padding) */
+  --page-gutter: 2rem;
+
+  /* Phone side inset (≤768px) on every page of the site, not only the five
+     above: content stays this far from both screen edges. Used through
+     --page-gutter below and by the mobile rules in 00-base.css (`main`),
+     07-barem-cod.css (cti-vs-is / etti-vs-cti cards) and
+     11-cookie-consent-banner.css (`.lp-body .container`). global.css loads
+     this file on every layout, so the value reaches all pages; 404.astro
+     loads no site CSS and repeats it as 16px. */
+  --page-gutter-mobile: 1rem;
+
+  /* Accent cards: corner radius and depth of the solid bottom shadow */
+  --card-radius: 20px;
+  --card-depth: 4px;
+}
+
+/* Colours: on .lp-body, where the --lp-* theme colours are defined. */
+.lp-body {
+  --page-title-color: var(--lp-heading);
+  --page-subtitle-color: var(--lp-text); /* #94a3b8 on dark */
+}
+
+/* Same breakpoint as the `.lp-body .container` side padding (11-cookie-consent-banner.css). */
+@media (max-width: 768px) {
+  :root {
+    --page-gutter: var(--page-gutter-mobile);
+  }
+}
+
+/* ── Title ─────────────────────────────────────────────────────── */
+
+.grid-main-content > .page-top {
+  padding-top: var(--page-title-gap);
+}
+
+/*
+ * Exerciții video: the first visible thing is the hero card, not a bare
+ * title, so the same gap goes outside the card: its top edge starts
+ * --page-title-gap below the navbar, like the title on the other pages.
+ *
+ * Inside, the space from the card's top edge to the top of the title's
+ * capitals looks the same as the space from the lowest content to the
+ * card's bottom edge:
+ *   - ≥860px the stats row is the lowest text (the panel sits to the right);
+ *     its labels' line box ends ~0.15em below their baseline
+ *     (--ev-hero-text-below);
+ *   - <860px the access panel is stacked below the stats and its box edge
+ *     is the lowest content, so nothing is added.
+ * Above the capitals the h1 line box adds half-leading plus the DM Sans
+ * ascent above cap height: (line-height / 2 − 0.41) × font-size, measured.
+ * --ev-hero-pad-bottom and --ev-hero-title-size mirror the card's bottom
+ * padding (exercitii-video.css) and the h1 size set below.
+ */
+.grid-main-content > .ev-hero.page-top {
+  --ev-hero-pad-bottom: 3.25rem;
+  --ev-hero-text-below: 0px;
+  --ev-hero-title-size: var(--page-title-size);
+  margin-top: var(--page-title-gap);
+  padding-top: calc(
+    var(--ev-hero-pad-bottom) + var(--ev-hero-text-below)
+    - (var(--ev-title-line-height) / 2 - 0.41) * var(--ev-hero-title-size)
+  );
+}
+
+@media (min-width: 860px) {
+  .grid-main-content > .ev-hero.page-top {
+    --ev-hero-text-below: calc(0.15 * 0.68rem);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .grid-main-content > .ev-hero.page-top {
+    --ev-hero-title-size: var(--page-title-size-tablet);
+  }
+}
+
+@media (max-width: 680px) {
+  .grid-main-content > .ev-hero.page-top {
+    --ev-hero-pad-bottom: 2.25rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .grid-main-content > .ev-hero.page-top {
+    --ev-hero-title-size: var(--page-title-size-mobile);
+  }
+}
+
+/* <PageHeader> (src/components/PageHeader.astro): title + subtitle. */
+.page-header {
+  text-align: center;
+  padding: 0 1rem;
+}
+
+/* Simulări: `.sim-start` around the header already gives the 1rem inset. */
+.sim-start > .page-header {
+  padding: 0;
+}
+
+.page-top > .sim-start {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.grid-main-content > .page-top h1 {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-line-height);
+  font-weight: var(--page-title-weight);
+  letter-spacing: var(--page-title-letter-spacing);
+  margin-bottom: var(--page-subtitle-gap);
+  color: var(--page-title-color) !important;
+  -webkit-text-fill-color: var(--page-title-color) !important;
+}
+
+/* Exerciții video: two lines, set closer together (--ev-title-line-height). */
+.grid-main-content > .ev-hero.page-top h1 {
+  line-height: var(--ev-title-line-height);
+}
+
+@media screen and (max-width: 768px) {
+  .grid-main-content > .page-top h1 {
+    font-size: var(--page-title-size-tablet);
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .grid-main-content > .page-top h1 {
+    font-size: var(--page-title-size-mobile);
+  }
+}
+
+/* ── Subtitle ──────────────────────────────────────────────────── */
+
+.grid-main-content > .page-top :is(.page-subtitle, .ev-hero-sub) {
+  font-size: var(--page-subtitle-size);
+  line-height: var(--page-subtitle-line-height);
+  max-width: var(--page-subtitle-max-width);
+  color: var(--page-subtitle-color) !important;
+  margin: 0 auto;
+}
+
+/* Exerciții video: left-aligned inside the hero card. */
+.grid-main-content > .page-top .ev-hero-sub {
+  margin: 0;
+}
+
+/* ── Subtitle → first section ──────────────────────────────────── */
+
+.page-top .page-header + *,
+.grid-main-content > .ev-hero + .ev-catalog {
+  margin-top: var(--page-header-gap);
+}
+
+/* ── Section → section ─────────────────────────────────────────── */
+
+.page-top > .resurse-grid + .section-header,
+.page-top > .subiecte-section-block + .subiecte-section-block,
+.page-top .sim-start > .sim-rules + *,
+.page-top .sim-archive {
+  margin-top: var(--section-gap);
+}
+
+/* The gaps above are the whole distance: no inner offsets. */
+.page-top > .info-cards-list {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.page-top > .subiecte-section-block {
+  margin-bottom: 0;
+}
+
+.page-top .sim-start > * {
+  margin-bottom: 0;
+}
+
+/* Simulări: neither the start block nor the archive adds bottom space;
+   --page-bottom-gap below is the whole distance to the footer. */
+.page-top > :is(.sim-start, .sim-archive) {
+  padding-bottom: 0;
+}
+
+/* ── Last block → footer ───────────────────────────────────────── */
+
+.grid-main-content:has(> .page-top) > :last-child {
+  padding-bottom: var(--page-bottom-gap);
+}
+
+/*
+ * A closed dropdown after the last card is invisible but still takes room:
+ * its 2px of transparent border, plus the 0.65rem `.year-cards-list` gap on
+ * Subiecte. Pull it back so the gap is measured from the last card.
+ */
+.page-top .dropdown-section:last-child:not(.show) {
+  margin-bottom: -2px;
+}
+
+.page-top .year-cards-list > .dropdown-section:last-child:not(.show) {
+  margin-top: -0.65rem;
+}
+
+/* ── Horizontal alignment ──────────────────────────────────────── */
+
+/* Content starts at the container padding on every page. */
+.grid-main-content > .page-top.container {
+  padding-left: var(--page-gutter);
+  padding-right: var(--page-gutter);
+}
+
+/* Simulări: the title sits 1rem in, like the other page headers. */
+.page-top > .sim-start {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+/* On phones the Regulament card sits on the gutter like the cards of the
+   other pages; the 1rem moves to the header so the title keeps its inset. */
+@media (max-width: 768px) {
+  .page-top > .sim-start {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .page-top > .sim-start > .page-header {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+/* Exerciții video has no `.container`: hero and catalog take the same inset. */
+.grid-main-content > :is(.ev-hero, .ev-catalog) {
+  margin-left: var(--page-gutter);
+  margin-right: var(--page-gutter);
+}
+
+/* ── Section headers ───────────────────────────────────────────── */
+
+/* <SectionHeader> (src/components/SectionHeader.astro). Default: the Resurse
+   subject headers; `--compact`: the Subiecte university headers. Subject
+   colours stay in the `resurse-icon-*` / `resurse-title-*` classes. */
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+  padding-bottom: 1rem;
+}
+
+.section-header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  font-size: 1.4rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+}
+
+.section-header-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  margin: 0 0 0.2rem;
+}
+
+.section-header-subtitle {
+  font-size: 0.9rem;
+  color: var(--lp-text-soft);
+  margin: 0;
+}
+
+@media screen and (max-width: 768px) {
+  .section-header-title {
+    font-size: 1.4rem;
+  }
+}
+
+.section-header--compact {
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-heading);
+}
+
+.section-header--compact .section-header-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.10);
+  font: inherit;
+}
+
+.section-header--compact .section-header-title {
+  font: inherit;
+  letter-spacing: normal;
+  margin: 0;
+}
+
+/* ── Accent cards ──────────────────────────────────────────────── */
+
+.lp-body .info-card,
+.lp-body .subiecte-box.year-card,
+.lp-body .resurse-card {
+  border-radius: var(--card-radius);
+  box-shadow: 0 var(--card-depth) 0 var(--card-shadow);
+}
+
+/* Simulări archive entries: neutral colours; the open (.active) state keeps its own shadow. */
+.lp-body .sim-archive .subiecte-box {
+  border-radius: var(--card-radius);
+}
+
+.lp-body .sim-archive .subiecte-box:not(.active, :active) {
+  box-shadow: 0 var(--card-depth) 0 var(--lp-shadow-3d);
+}
+
+.lp-body .info-card:hover,
+.lp-body .subiecte-box.year-card:hover {
+  box-shadow: 0 var(--card-depth) 0 var(--card-shadow),
+              0 0 0 3px color-mix(in srgb, var(--card-accent) 30%, transparent);
+}
+
+.lp-body .resurse-card:hover {
+  box-shadow: 0 calc(var(--card-depth) + 3px) 0 var(--card-shadow), 0 10px 24px rgba(0,0,0,0.18);
+}
+
+.lp-body .sim-archive .subiecte-box:not(.active, :active):hover {
+  box-shadow: 0 calc(var(--card-depth) + 2px) 0 var(--lp-shadow-3d), 0 8px 20px var(--lp-card-shadow);
+}
+
+.lp-body .year-card + .dropdown-section.show {
+  border-radius: 0 0 var(--card-radius) var(--card-radius);
+}
+
+.lp-body .ev-card {
+  border-radius: var(--card-radius) !important;
+  box-shadow: 0 var(--card-depth) 0 var(--lp-shadow-3d) !important;
+}
+
+.lp-body .ev-card:hover {
+  box-shadow: 0 calc(var(--card-depth) + 2px) 0 var(--lp-shadow-3d), 0 8px 20px var(--lp-card-shadow) !important;
+}
+
+/* Pressed cards sink onto their shadow (kept after the hover rules above). */
+.lp-body .info-card:has(> .info-card-header:active) {
+  box-shadow: 0 0 0 var(--card-shadow);
+}

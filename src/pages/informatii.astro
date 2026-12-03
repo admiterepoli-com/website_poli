@@ -4,34 +4,44 @@
  * general pattern).
  *
  * Notes for this page:
- * - DM Sans fonts and the default body class "lp-body lp-dark".
+ * - Default body class "lp-body lp-dark". `fonts="none"`: the only web fonts
+ *   the page renders (Source Sans Pro, JetBrains Mono) come from
+ *   src/styles/00-base.css.
  * - The <noscript> popup text is the `weekly` version (the default).
- * - The <main> markup is copied as it is. The info cards have no matching
- *   component in src/components/content/, so they stay as plain markup.
- * - The accordion is the typed initInfoCards() from src/scripts/info-cards.ts;
- *   main.js is not loaded.
+ * - The <main> markup is copied as it is, except the page title
+ *   (<PageHeader>) and the chevrons (<Chevron />). The info cards have no
+ *   matching component in src/components/content/, so they stay as plain
+ *   markup.
+ * - The accordion is the shared expandable-card mechanism: each card header
+ *   gets dropdownTriggerAttrs(set), its content the id dropdownPanelId(set),
+ *   and initDropdowns() from src/scripts/dropdown.ts (also used by /subiecte
+ *   and /simulari) toggles them; the chevron is <Chevron />. main.js is not
+ *   loaded.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Chevron from '../components/Chevron.astro';
+import PageHeader from '../components/PageHeader.astro';
+import { dropdownPanelId, dropdownTriggerAttrs } from '../scripts/dropdown';
 ---
 
 <BaseLayout
   title="Informații importante pentru admitere"
   description="Informații importante despre admiterea la Politehnică – colectate și explicate de studenți, pentru viitorii studenți."
-  fonts="dm-sans"
+  fonts="none"
 >
         <main>
             <div class="grid-main-content">
-                <div class="container">
-                    <div class="info-page-header">
-                        <h1>Informații importante pentru admitere</h1>
-                        <p class="info-page-subtitle">Informații esențiale despre admiterea la Politehnică — colectate și explicate de studenți, pentru viitorii studenți.</p>
-                    </div>
+                <div class="container page-top">
+                    <PageHeader
+                        title="Informații importante pentru admitere"
+                        subtitle="Informații esențiale despre admiterea la Politehnică — colectate și explicate de studenți, pentru viitorii studenți."
+                    />
 
                     <div class="info-cards-list">
 
                         <!-- CTI vs IS -->
-                        <div class="info-card" style="--card-accent: #a78bfa; --card-shadow: #5b21b6;" data-set="CTIvsIS">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #a78bfa; --card-shadow: #5b21b6;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('CTIvsIS')}>
                                 <div class="info-card-icon">
                                     <img src="images/logoautomatica.png" alt="ACS logo" style="width:24px;height:24px;object-fit:contain;">
                                 </div>
@@ -39,11 +49,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">ACS: CTI vs IS</div>
                                     <div class="info-card-desc">Diferențele subtile, dar importante, dintre cele două secții. Date pentru o decizie informată.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('CTIvsIS')}>
                                 <div class="sub-links">
                                     <span>
                                         <p>• <strong>CTI se concentrează pe</strong> programare, algoritmi, structuri de date și dezvoltarea de software</p>
@@ -63,8 +71,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- ETTI vs CTI -->
-                        <div class="info-card" style="--card-accent: #5b9cf6; --card-shadow: #1e4d8c;" data-set="IEETIvsCTI">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #5b9cf6; --card-shadow: #1e4d8c;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('IEETIvsCTI')}>
                                 <div class="info-card-icon">
                                     <img src="images/ETTI-LOGO-1211079136.png" alt="ETTI logo" style="width:24px;height:24px;object-fit:contain;">
                                 </div>
@@ -72,11 +80,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">ETTI: ETTI vs CTI vs ETTI Engleză</div>
                                     <div class="info-card-desc">Diferențele dintre cele trei secții și datele de care ai nevoie pentru o decizie informată.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('IEETIvsCTI')}>
                                 <div class="sub-links">
                                     <span>
                                         <p>• <strong>ETTI se concentrează pe</strong> hardware, circuite, semnale și telecomunicații</p>
@@ -96,8 +102,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- Calculul Notei -->
-                        <div class="info-card" style="--card-accent: #FFCA4B; --card-shadow: #a07a00;" data-set="CalculNota">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #FFCA4B; --card-shadow: #a07a00;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('CalculNota')}>
                                 <div class="info-card-icon">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
                                 </div>
@@ -105,11 +111,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">Calculul Notei Politehnică</div>
                                     <div class="info-card-desc">Cum se calculează nota la admitere și preadmitere — cu exemple concrete.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('CalculNota')}>
                                 <div class="sub-links">
                                     <span>
                                         <p><strong>Cum se calculează nota la Preadmitere?</strong></p>
@@ -134,8 +138,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- Glisarea -->
-                        <div class="info-card" style="--card-accent: #4db6ac; --card-shadow: #1a6b64;" data-set="GLISARE">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #4db6ac; --card-shadow: #1a6b64;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('GLISARE')}>
                                 <div class="info-card-icon">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                                 </div>
@@ -143,11 +147,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">Glisarea din Preadmitere</div>
                                     <div class="info-card-desc">Procedura prin care poți schimba specializarea după înmatriculare, la începutul lunii iulie.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('GLISARE')}>
                                 <div class="sub-links">
                                     <span>
                                         <p>• <strong>Glisarea</strong> din preadmitere este de tip intern — poți glisa în sus doar dacă te înmatriculezi la o altă secție din cadrul facultății.</p>
@@ -164,8 +166,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- Pregătire -->
-                        <div class="info-card" style="--card-accent: #34d399; --card-shadow: #1a7a56;" data-set="PregatirePoli">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #34d399; --card-shadow: #1a7a56;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('PregatirePoli')}>
                                 <div class="info-card-icon">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
                                 </div>
@@ -173,11 +175,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">Pregătirea pentru examenul Politehnică</div>
                                     <div class="info-card-desc">Strategii și metode pentru o pregătire structurată și eficientă în vederea admiterii la UPB.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('PregatirePoli')}>
                                 <div class="sub-links">
                                     <span>
                                         <p>• <strong>Planificarea timpului:</strong> Recomandăm să începi pregătirea cu un an înainte pentru a crea o bază solidă a fundamentalelor și apoi să te îndrepți către exerciții mai avansate.</p>
@@ -194,8 +194,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- În timpul examenului -->
-                        <div class="info-card" style="--card-accent: #fb923c; --card-shadow: #9a4a10;" data-set="Cesalucrez">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #fb923c; --card-shadow: #9a4a10;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('Cesalucrez')}>
                                 <div class="info-card-icon">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                                 </div>
@@ -203,11 +203,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">În timpul examenului</div>
                                     <div class="info-card-desc">Strategii tactice pentru maximizarea punctajului în examenul de admitere.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('Cesalucrez')}>
                                 <div class="sub-links">
                                     <span>
                                         <p><strong>Abordare strategică:</strong> abordează fiecare exercițiu pe rând, nu sări să citești toată lucrarea — te poate speria dificultatea următoarelor exerciții.</p>
@@ -225,8 +223,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- Culegeri -->
-                        <div class="info-card" style="--card-accent: #f472b6; --card-shadow: #9a1a5c;" data-set="Culegeri">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #f472b6; --card-shadow: #9a1a5c;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('Culegeri')}>
                                 <div class="info-card-icon">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
                                 </div>
@@ -234,11 +232,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">Culegerile de la Poli</div>
                                     <div class="info-card-desc">Materiale educaționale esențiale pentru o pregătire completă la matematică și informatică.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('Culegeri')}>
                                 <div class="sub-links">
                                     <span>
                                         <p>• <strong>Culegerea de Matematică</strong> este foarte bună, cu exerciții de nivel mediu și înalt. Ajută la colectarea metodelor de rezolvare utile la preadmitere/admitere.</p>
@@ -256,8 +252,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                         </div>
 
                         <!-- Cum să te pregătești -->
-                        <div class="info-card" style="--card-accent: #818cf8; --card-shadow: #3730a3;" data-set="CumPreg">
-                            <div class="info-card-header">
+                        <div class="info-card" style="--card-accent: #818cf8; --card-shadow: #3730a3;">
+                            <div class="info-card-header" {...dropdownTriggerAttrs('CumPreg')}>
                                 <div class="info-card-icon">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                                 </div>
@@ -265,11 +261,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                                     <div class="info-card-title">Cum să te pregătești</div>
                                     <div class="info-card-desc">Un plan structurat pe etape pentru optimizarea procesului de învățare pe parcursul unui an întreg.</div>
                                 </div>
-                                <div class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </div>
+                                <Chevron />
                             </div>
-                            <div class="info-card-content">
+                            <div class="info-card-content" id={dropdownPanelId('CumPreg')}>
                                 <div class="sub-links">
                                     <span>
                                         <p>• <strong>Primele 6 luni</strong> dedică-le recapitulării complete a teoriei din liceu și exercițiilor de bază. <strong>Lunile 7-9</strong> treci la culegeri specializate cu dificultate medie și avansată. <strong>Ultimele 3 luni</strong> concentrează-te pe subiecte din anii anteriori și simulări săptămânale.</p>
@@ -291,9 +285,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </main>
   <Fragment slot="scripts">
     <script>
-      import { initInfoCards } from '../scripts/info-cards';
+      import { initDropdowns } from '../scripts/dropdown';
 
-      initInfoCards();
+      initDropdowns();
     </script>
   </Fragment>
 </BaseLayout>

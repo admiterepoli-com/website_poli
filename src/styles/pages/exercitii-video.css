@@ -57,10 +57,7 @@
         .ev-hero h1 {
             font-family: 'DM Sans', sans-serif;
             font-size: clamp(2.2rem, 5vw, 3.5rem);
-            font-weight: 800;
             font-style: normal;
-            line-height: 1.08;
-            letter-spacing: -0.04em;
             background: linear-gradient(135deg, #ffffff 0%, #c3d5f0 55%, #7BA0D9 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;

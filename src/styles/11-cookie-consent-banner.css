@@ -344,12 +344,15 @@ body.theme-transitions-on .input-box .field {
   width: 100%;
   min-width: 0;
   flex-shrink: 0;
-  overflow-x: auto;
+  /* Items wrap onto more rows when they don't fit; never scroll sideways. */
+  flex-wrap: wrap;
   border-top: 1px solid rgba(255,255,255,0.12);
 }
 
 .lp-cat-item {
   flex: 0 0 auto;
+  box-sizing: border-box;
+  justify-content: center;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -382,26 +385,6 @@ body.theme-transitions-on .input-box .field {
    REDESIGN: info cards (informatii.html)
    ========================================== */
 
-.info-page-header {
-  text-align: center;
-  padding: 2.5rem 1rem 1rem;
-}
-
-.info-page-header h1 {
-  font-size: 2.4rem;
-  font-weight: 800;
-  color: var(--text-heading);
-  margin-bottom: 0.75rem;
-}
-
-.info-page-subtitle {
-  font-size: 1.05rem;
-  color: var(--muted);
-  max-width: 600px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
-
 .info-cards-list {
   display: flex;
   flex-direction: column;
@@ -416,7 +399,6 @@ body.theme-transitions-on .input-box .field {
   border-radius: 20px;
   box-shadow: 0 3px 0 var(--card-shadow);
   background: rgba(255,255,255,0.03);
-  cursor: pointer;
   transition: box-shadow 0.18s ease, background 0.18s ease;
   overflow: hidden;
   user-select: none;
@@ -428,7 +410,8 @@ body.theme-transitions-on .input-box .field {
               0 0 0 3px color-mix(in srgb, var(--card-accent) 30%, transparent);
 }
 
-.lp-body .info-card:active {
+/* Only the header toggles the card, so only pressing it sinks the card. */
+.lp-body .info-card:has(> .info-card-header:active) {
   transform: translateY(2px);
   box-shadow: 0 0px 0 var(--card-shadow);
 }
@@ -438,6 +421,7 @@ body.theme-transitions-on .input-box .field {
   align-items: center;
   gap: 1rem;
   padding: 1rem 1.25rem;
+  cursor: pointer;
 }
 
 .info-card-icon {
@@ -471,14 +455,28 @@ body.theme-transitions-on .input-box .field {
   line-height: 1.4;
 }
 
-.info-card-chevron {
+/* <Chevron /> (src/components/Chevron.astro), on info cards and year cards. */
+.chevron {
   color: var(--muted);
   transition: transform 0.25s ease;
   flex-shrink: 0;
 }
 
-.info-card.active .info-card-chevron {
+[aria-expanded="true"] > .chevron {
   transform: rotate(180deg);
+}
+
+/* Keyboard focus on an expandable card's trigger (src/scripts/dropdown.ts),
+   drawn inside it: the info card clips anything outside. Not shown on click. */
+[data-set][aria-controls]:focus-visible {
+  outline: 2px solid var(--card-accent, var(--lp-heading));
+  outline-offset: -4px;
+}
+
+/* Year cards: the `.lp-body .container span` colour (--lp-text) wins over
+   `.chevron`. Info cards keep the plain --muted grey they had as a <div>. */
+.lp-body .info-card .chevron {
+  color: var(--muted);
 }
 
 .info-card-content {
@@ -487,7 +485,7 @@ body.theme-transitions-on .input-box .field {
   border-top: 1px solid color-mix(in srgb, var(--card-accent) 25%, transparent);
 }
 
-.info-card.active .info-card-content {
+.info-card-content.show {
   display: block;
 }
 
@@ -556,51 +554,8 @@ body.theme-transitions-on .input-box .field {
    REDESIGN: year cards (subiecte.html)
    ========================================== */
 
-.subiecte-page-header {
-  text-align: center;
-  padding: 0.5rem 1rem 0.5rem;
-}
-
-.subiecte-page-header h1 {
-  font-size: 2.4rem;
-  font-weight: 800;
-  color: var(--text-heading);
-  margin-bottom: 0.75rem;
-}
-
-.subiecte-page-subtitle {
-  font-size: 1.05rem;
-  color: var(--muted);
-  max-width: 560px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
-
 .subiecte-section-block {
   margin-bottom: 0.35rem;
-}
-
-.subiecte-section-title {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  margin-bottom: 1.5rem;
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: var(--text-heading);
-}
-
-.subiecte-section-title-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: rgba(255,255,255,0.07);
-  border: 1px solid rgba(255,255,255,0.10);
-  border-radius: 9px;
-  flex-shrink: 0;
 }
 
 .year-cards-list {
@@ -661,7 +616,7 @@ body.theme-transitions-on .input-box .field {
   color: var(--card-accent) !important;
 }
 
-.lp-body .subiecte-box.year-card.active .info-card-chevron {
+.lp-body .subiecte-box.year-card.active .chevron {
   color: var(--muted) !important;
 }
 
@@ -693,12 +648,8 @@ body.theme-transitions-on .input-box .field {
   letter-spacing: 0.04em;
 }
 
-.year-card .info-card-chevron {
+.year-card .chevron {
   margin-left: 1rem;
-}
-
-.year-card.active .info-card-chevron {
-  transform: rotate(180deg);
 }
 
 .lp-body .year-card + .dropdown-section.show {
@@ -793,6 +744,50 @@ body.theme-transitions-on .input-box .field {
   box-shadow: 0 3px 0 var(--lp-accent-border, #3b7de8);
   transition: filter 0.18s ease, transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
   font-family: inherit;
+  white-space: nowrap; /* „Sign Up” nu se rupe niciodată pe două rânduri */
+}
+
+/* Tabletă (769–1100px): logo + nav + Sign Up nu încap cu spațierea de desktop,
+   iar linkurile se rupeau pe două rânduri. Strângem spațierea ca totul să
+   rămână pe un singur rând până la pragul hamburger-ului (768px). */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .lp-body header {
+    gap: 1rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .nav-logo-link {
+    flex-shrink: 0;
+  }
+
+  .lp-body .logonav {
+    min-width: 3.6rem;
+    width: 3.6rem;
+    margin-left: 0;
+  }
+
+  .lp-body nav {
+    padding: 0.5rem 0.9rem !important;
+  }
+
+  .lp-body nav ul {
+    flex-wrap: nowrap;
+  }
+
+  .lp-body nav li a {
+    margin-right: 1.15rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .lp-body nav ul li:last-child a {
+    margin-right: 0;
+  }
+
+  .nav-header-signup {
+    padding: 0.42rem 0.95rem;
+  }
 }
 
 .nav-header-signup:hover {
@@ -807,11 +802,12 @@ body.theme-transitions-on .input-box .field {
 }
 
 @media (max-width: 768px) {
-  /* Container-ul lp-body e transparent — elimină padding-ul lateral pe mobile
-     ca să nu strângă conținutul inutil (fiecare secțiune are propriul padding) */
+  /* Container-ul lp-body e transparent: pe mobile padding-ul lateral e
+     marginea de telefon a site-ului (--page-gutter-mobile, 13-page-top.css),
+     ca nimic să nu atingă marginile ecranului. */
   .lp-body .container {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
+    padding-left: var(--page-gutter) !important;
+    padding-right: var(--page-gutter) !important;
   }
 
   /* Header: logo stânga, hamburger dreapta — nav pill ascuns */
@@ -867,8 +863,6 @@ body.theme-transitions-on .input-box .field {
     min-width: 0;
     left: 0;
     transform: none;
-    overflow-x: auto;
-    flex-wrap: nowrap;
   }
 
   .lp-cat-item {
@@ -878,22 +872,24 @@ body.theme-transitions-on .input-box .field {
   }
 }
 
-@media (max-width: 540px) {
-  /* Below 540px the 4 dock items overflow. Make them fill the width equally. */
-  .lp-category-dock {
-    overflow-x: hidden;
-  }
-
+/* Where the four dock items no longer fit on one row, show them as a
+   balanced 2x2 grid (two per row) instead of 3+1. The ranges match the
+   natural one-row width of the items at each padding size. */
+@media (min-width: 769px) and (max-width: 899px),
+       (min-width: 541px) and (max-width: 659px) {
   .lp-cat-item {
-    flex: 1 1 0;
+    flex: 0 0 50%;
+  }
+}
+
+@media (max-width: 540px) {
+  /* Below 540px the 4 dock items sit two per row, filling the width. */
+  .lp-cat-item {
+    flex: 0 0 50%;
     min-width: 0;
     padding: 12px 6px;
-    font-size: 0.68rem;
-    gap: 0.3rem;
-    justify-content: center;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
+    font-size: 0.75rem;
+    gap: 0.4rem;
   }
 
   .lp-cat-icon svg {

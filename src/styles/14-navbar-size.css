@@ -1,0 +1,116 @@
+/*
+ * Navbar size (modern header, pages with `.lp-body`): logo, page links,
+ * Sign Up button. Change a variable below to resize the whole navbar.
+ *
+ * The values are about 11–12% above the original sizes (00-base.css,
+ * 11-cookie-consent-banner.css), which stay untouched; this file only
+ * overrides them, so it is imported last.
+ *
+ * Tablet (769–1100px): the header is a `1fr auto 1fr` grid and at 769px
+ * logo + links + Sign Up leave only ~12px free. There links and button grow
+ * with the viewport, from the original size at 769px to the full size at
+ * 1100px (clamp below), so nothing wraps. The logo has room and grows fully.
+ *
+ * Phones (≤768px): only the logo grows; the link sizes of the full-screen
+ * menu (07-barem-cod.css) are not touched.
+ *
+ * The classic header (pages without `.lp-body`) is not affected.
+ */
+:root {
+  /* Desktop (≥1101px). Originals in comments. */
+  --nav-logo-size: 4.7rem;            /* 4.2rem */
+  --nav-link-size: 1rem;              /* 0.9rem */
+  --nav-link-gap: 2.45rem;            /* 2.2rem, space between links */
+  --nav-btn-font-size: 0.975rem;      /* 0.875rem */
+  --nav-btn-padding: 0.48em 1.26em;   /* 0.42rem 1.1rem, in em so it follows the font */
+  --nav-pill-padding: 0.62rem 1.34rem 0.62rem 1.12rem; /* 0.55rem 1.2rem 0.55rem 1rem */
+  --nav-header-gap: 2.8rem;           /* 2.5rem, logo ↔ links ↔ Sign Up */
+  --nav-cursor-height: 33px;          /* 30px, hover pill behind a link */
+  --nav-cursor-pad-x: 0.85rem;        /* pill overhang left and right of the link text */
+
+  /* Tablet (769–1100px): logo, and the size links/button reach at 1100px. */
+  --nav-logo-size-tablet: 4rem;       /* 3.6rem */
+  --nav-link-size-tablet-max: 0.95rem;   /* from 0.85rem at 769px */
+  --nav-btn-font-size-tablet-max: 0.975rem; /* from 0.875rem at 769px */
+  --nav-btn-padding-tablet: 0.48em 1.09em;  /* 0.42rem 0.95rem */
+  --nav-cursor-pad-x-tablet: 0.6rem;  /* links are only 1.15rem apart here */
+
+  /* Phones (≤768px) */
+  --nav-logo-size-mobile: 4.6rem;     /* 4.2rem */
+}
+
+/* ── Logo ─────────────────────────────────────────────────────── */
+
+.lp-body header .logonav {
+  width: var(--nav-logo-size);
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .lp-body header .logonav {
+    min-width: var(--nav-logo-size-tablet);
+    width: var(--nav-logo-size-tablet);
+  }
+}
+
+@media (max-width: 768px) {
+  .lp-body header .logonav {
+    width: var(--nav-logo-size-mobile);
+  }
+}
+
+/* ── Hover pill: text box + --nav-cursor-pad-x on each side ──── */
+/* nav-cursor.ts sets --nav-cursor-x / --nav-cursor-w (the hovered link's box). */
+
+.lp-body header .nav-cursor {
+  left: calc(var(--nav-cursor-x, 0px) - var(--nav-cursor-pad-x));
+  width: calc(var(--nav-cursor-w, 0px) + 2 * var(--nav-cursor-pad-x));
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .lp-body header .nav-cursor {
+    --nav-cursor-pad-x: var(--nav-cursor-pad-x-tablet);
+  }
+}
+
+/* ── Desktop (≥1101px) ────────────────────────────────────────── */
+
+@media (min-width: 1101px) {
+  .lp-body header {
+    gap: var(--nav-header-gap);
+  }
+
+  .lp-body header nav {
+    padding: var(--nav-pill-padding);
+  }
+
+  .lp-body header nav li a {
+    font-size: var(--nav-link-size);
+    margin-right: var(--nav-link-gap);
+  }
+
+  .lp-body header nav ul li:last-child a {
+    margin-right: 0;
+  }
+
+  .lp-body header .nav-header-signup {
+    font-size: var(--nav-btn-font-size);
+    padding: var(--nav-btn-padding);
+  }
+
+  .lp-body header .nav-cursor {
+    height: var(--nav-cursor-height);
+  }
+}
+
+/* ── Tablet (769–1100px): grow with the viewport ──────────────── */
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .lp-body header nav li a {
+    font-size: clamp(0.85rem, calc(0.85rem + (100vw - 769px) * 0.0048), var(--nav-link-size-tablet-max));
+  }
+
+  .lp-body header .nav-header-signup {
+    font-size: clamp(0.875rem, calc(0.875rem + (100vw - 769px) * 0.0048), var(--nav-btn-font-size-tablet-max));
+    padding: var(--nav-btn-padding-tablet);
+  }
+}

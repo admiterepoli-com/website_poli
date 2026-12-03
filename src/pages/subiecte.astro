@@ -7,35 +7,35 @@
  * legacy year-card header in the `header` slot; the sections inside are
  * copied as they are. The toggle logic, which legacy main.js bound, is loaded
  * once through the `scripts` slot (see Dropdown.astro). The legacy page has no
- * inline <style> and no other page script. Fonts: DM Sans, plus the legacy
- * Poppins link in the head slot.
+ * inline <style> and no other page script. `fonts="none"`: the only web fonts
+ * the page renders (Source Sans Pro, JetBrains Mono) come from
+ * src/styles/00-base.css.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Chevron from '../components/Chevron.astro';
 import Dropdown from '../components/Dropdown.astro';
+import PageHeader from '../components/PageHeader.astro';
+import SectionHeader from '../components/SectionHeader.astro';
 ---
 
 <BaseLayout
-  fonts="dm-sans"
+  fonts="none"
   title="Subiecte, Bareme și Rezolvări"
   description="Arhiva completă a subiectelor de admitere din anii trecuți de la UPB și Unibuc, cu baremele și rezolvările lor."
 >
-  <link slot="head" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
         <main>
             <div class="grid-main-content">
-                <div class="container">
-                    <div class="subiecte-page-header">
-                        <h1>Subiecte, Bareme și Rezolvări</h1>
-                        <p class="subiecte-page-subtitle">Arhiva completă a subiectelor de admitere din anii trecuți — cu bareme și rezolvări complete.</p>
-                    </div>
+                <div class="container page-top">
+                    <PageHeader
+                        title="Subiecte, Bareme și Rezolvări"
+                        subtitle="Arhiva completă a subiectelor de admitere din anii trecuți — cu bareme și rezolvări complete."
+                    />
 
                     <!-- POLITEHNICĂ -->
                     <div class="subiecte-section-block">
-                        <div class="subiecte-section-title">
-                            <span class="subiecte-section-title-icon" style="color: #5b9cf6;">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-                            </span>
-                            Politehnica București
-                        </div>
+                        <SectionHeader as="div" compact title="Politehnica București" iconStyle="color: #5b9cf6;">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                        </SectionHeader>
                         <div class="year-cards-list">
 
                             <!-- 2026 -->
@@ -44,9 +44,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <span class="year-card-year">2026</span>
                                 <span class="year-card-desc">Simulare · Preadmitere · Rezolvări complete</span>
                                 <span class="year-card-badge-new">Nou</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">
@@ -79,9 +77,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <Fragment slot="header">
                                 <span class="year-card-year">2025</span>
                                 <span class="year-card-desc">Simulare · Preadmitere · Admitere · Rezolvări complete</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">
@@ -114,9 +110,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <Fragment slot="header">
                                 <span class="year-card-year">2024</span>
                                 <span class="year-card-desc">Simulare · Preadmitere · Admitere</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">
@@ -149,9 +143,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <Fragment slot="header">
                                 <span class="year-card-year">2023</span>
                                 <span class="year-card-desc">Simulare · Preadmitere · Admitere</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">
@@ -184,12 +176,9 @@ import Dropdown from '../components/Dropdown.astro';
 
                     <!-- UNIBUC -->
                     <div class="subiecte-section-block">
-                        <div class="subiecte-section-title">
-                            <span class="subiecte-section-title-icon" style="color: #fb923c;">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                            </span>
-                            Universitatea din București
-                        </div>
+                        <SectionHeader as="div" compact title="Universitatea din București" iconStyle="color: #fb923c;">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                        </SectionHeader>
                         <div class="year-cards-list">
 
                             <!-- UB 2025 -->
@@ -197,9 +186,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <Fragment slot="header">
                                 <span class="year-card-year">2025</span>
                                 <span class="year-card-desc">MateInfoUB I · MateInfoUB II · Admitere</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">
@@ -232,9 +219,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <Fragment slot="header">
                                 <span class="year-card-year">2024</span>
                                 <span class="year-card-desc">MateInfoUB I · MateInfoUB II · Admitere</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">
@@ -267,9 +252,7 @@ import Dropdown from '../components/Dropdown.astro';
                                 <Fragment slot="header">
                                 <span class="year-card-year">2023</span>
                                 <span class="year-card-desc">MateInfoUB I · MateInfoUB II · Admitere</span>
-                                <span class="info-card-chevron">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                </span>
+                                <Chevron />
                                 </Fragment>
                                     <section>
                                         <ul class="dropdown-design">

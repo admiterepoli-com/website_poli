@@ -159,43 +159,8 @@
 .verdict-myth { background: rgba(255, 202, 75, 0.08); border-left-color: var(--gold); backdrop-filter: blur(10px); }
 .verdict-myth h3 { color: var(--gold) !important; }
 
-/* QUIZ INSTANCE FORMS */
-
-#quiz-form {
-    font-family: 'Latin Modern Roman', Georgia, serif;
-    font-size: 1.15rem;
-    line-height: 1.6;
-}
-
 .katex {
     font-size: 1.1em;
-}
-
-#quiz-form pre {
-    background-color: #1e242c !important; 
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin: 1.5rem 0;
-    overflow-x: auto;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-}
-
-#quiz-form pre code {
-    font-family: 'JetBrains Mono', 'Courier New', monospace !important;
-    font-size: 1.05rem;
-    line-height: 1.6;
-    background: transparent;
-    padding: 0;
-}
-
-#quiz-form :not(pre) > code {
-    font-family: 'JetBrains Mono', monospace !important;
-    background-color: rgba(123, 160, 217, 0.15);
-    color: #e5c07b; /* Gold accent */
-    padding: 0.15rem 0.4rem;
-    border-radius: 6px;
-    font-size: 0.95em;
 }
 
 /* CONTACT FORM */
@@ -491,26 +456,36 @@ form .input-box {
     gap: 0.85rem;
 }
 
+/* Icon is centred on the FIRST line of its text: whichever of the two is
+   shorter (icon box vs. one line box) is pushed down by half the difference.
+   Change --sim-rule-icon-size / font-size / --sim-rule-line and it stays centred. */
 .sim-rule {
+    --sim-rule-icon-size: 32px;
+    --sim-rule-line: 1.6em;
     display: flex;
     align-items: flex-start;
     gap: 0.85rem;
     font-size: 1rem;
     color: var(--text);
-    line-height: 1.6;
+    line-height: var(--sim-rule-line);
+}
+
+.sim-rule > :not(.sim-rule-icon) {
+    margin-top: max(0px, (var(--sim-rule-icon-size) - var(--sim-rule-line)) / 2);
 }
 
 .sim-rule-icon {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
+    width: var(--sim-rule-icon-size);
+    height: var(--sim-rule-icon-size);
+    min-width: var(--sim-rule-icon-size);
     border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 0.85rem;
+    line-height: 1;
     flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: max(0px, (var(--sim-rule-line) - var(--sim-rule-icon-size)) / 2);
 }
 
 .sim-rule-icon.r-time {
@@ -602,10 +577,44 @@ form .input-box {
   opacity: 0.6;
 }
 
+/* A sibling after .sim-start: it keeps the 1rem side inset .sim-start gave it
+   when it was nested inside. Vertical gaps are set in 13-page-top.css. */
 .sim-archive {
-  max-width: 600px;
+  width: min(600px, 100% - 2rem);
   margin: 0 auto;
+  text-align: center;
   animation: fadeInUp 0.6s ease 0.15s both;
+}
+
+/* One archive entry (src/components/SimArchiveEntry.astro). */
+.sim-archive .sub-links {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+
+.sim-archive .sim-archive-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sim-archive .sim-archive-entry h3 {
+  color: #ffffff;
+  margin-bottom: 0.8rem;
+  text-align: center;
+}
+
+.sim-archive .sim-archive-entry-links {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.5rem 0.5rem;
+  text-align: left;
+}
+
+.sim-archive .sim-archive-entry-links > * {
+  margin: 0;
 }
 
 .sim-archive-header {
@@ -623,17 +632,6 @@ form .input-box {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-
-.sim-archive-badge {
-  font-size: 0.7rem;
-  padding: 0.15rem 0.55rem;
-  border-radius: 20px;
-  font-weight: 600;
-  background: rgba(123, 160, 217, 0.08);
-  color: var(--accent);
-  border: 1px solid rgba(123, 160, 217, 0.18);
-  font-family: 'JetBrains Mono', monospace;
 }
 
 .sim-archive-empty {

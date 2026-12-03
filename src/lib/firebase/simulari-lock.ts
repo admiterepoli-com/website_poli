@@ -151,14 +151,14 @@ export function applySimulariLock(block: SimulariBlock, user: GateUser | null, i
     ? `<a href="${buyUrl}${user ? '?wanted=true&email=' + encodeURIComponent(user.email || '') : ''}" target="_blank" rel="noopener" style="display:inline-block;padding:0.6rem 1.4rem;background:var(--accent2);color:#fff;border-radius:8px;font-weight:600;font-size:0.95rem;text-decoration:none;">
         Cumpără acces
        </a>`
-    : `<button onclick="openUpgradeModal()" style="padding:0.6rem 1.4rem;background:var(--accent2);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:0.95rem;cursor:pointer;">
+    : `<button onclick="openUpgradeModal()" style="font-family:inherit;padding:0.6rem 1.4rem;background:var(--accent2);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:0.95rem;cursor:pointer;">
         Cumpără acces
        </button>`;
 
   const authButtons = user
     ? buyBtn
     : `<div style="display:flex;gap:0.75rem;flex-wrap:wrap;justify-content:center;">
-        <button onclick="openModal()" style="padding:0.6rem 1.4rem;background:var(--accent);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:0.95rem;cursor:pointer;">
+        <button onclick="openModal()" style="font-family:inherit;padding:0.6rem 1.4rem;background:var(--accent);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:0.95rem;cursor:pointer;">
           Autentifică-te
         </button>
         ${buyBtn}
