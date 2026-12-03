@@ -793,6 +793,50 @@ body.theme-transitions-on .input-box .field {
   box-shadow: 0 3px 0 var(--lp-accent-border, #3b7de8);
   transition: filter 0.18s ease, transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
   font-family: inherit;
+  white-space: nowrap; /* „Sign Up” nu se rupe niciodată pe două rânduri */
+}
+
+/* Tabletă (769–1100px): logo + nav + Sign Up nu încap cu spațierea de desktop,
+   iar linkurile se rupeau pe două rânduri. Strângem spațierea ca totul să
+   rămână pe un singur rând până la pragul hamburger-ului (768px). */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .lp-body header {
+    gap: 1rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .nav-logo-link {
+    flex-shrink: 0;
+  }
+
+  .lp-body .logonav {
+    min-width: 3.6rem;
+    width: 3.6rem;
+    margin-left: 0;
+  }
+
+  .lp-body nav {
+    padding: 0.5rem 0.9rem !important;
+  }
+
+  .lp-body nav ul {
+    flex-wrap: nowrap;
+  }
+
+  .lp-body nav li a {
+    margin-right: 1.15rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .lp-body nav ul li:last-child a {
+    margin-right: 0;
+  }
+
+  .nav-header-signup {
+    padding: 0.42rem 0.95rem;
+  }
 }
 
 .nav-header-signup:hover {

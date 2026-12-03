@@ -259,6 +259,37 @@
   grid-column: span 2;
 }
 
+/* Fără goluri în ultimul rând al grilei de resurse.
+   Număr de coloane fix pe lățimi (în loc de auto-fill), ca să știm unde se
+   termină rândul: ultimul card normal se lățește peste coloanele rămase libere,
+   iar cardul lat („Altele”) ocupă tot rândul, sau doar golul de 2 coloane
+   rămas lângă ultimul card normal când acesta încape exact acolo. */
+@media screen and (min-width: 769px) {
+  .resurse-card-wide { grid-column: 1 / -1; }
+}
+
+@media screen and (min-width: 769px) and (max-width: 899px) {
+  .resurse-grid { grid-template-columns: repeat(2, 1fr); }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(odd) { grid-column: span 2; }
+}
+
+@media screen and (min-width: 900px) and (max-width: 1199px) {
+  .resurse-grid { grid-template-columns: repeat(3, 1fr); }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(3n+1):not(:has(+ .resurse-card-wide)) { grid-column: span 3; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(3n+1) + .resurse-card-wide { grid-column: span 2; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(3n+2) { grid-column: span 2; }
+}
+
+@media screen and (min-width: 1200px) {
+  .resurse-grid { grid-template-columns: repeat(4, 1fr); }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(4n+1):not(:has(+ .resurse-card-wide)) { grid-column: span 4; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(4n+1):has(+ .resurse-card-wide) { grid-column: span 2; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(4n+1) + .resurse-card-wide { grid-column: span 2; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(4n+2):has(+ .resurse-card-wide) + .resurse-card-wide { grid-column: span 2; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(4n+2):not(:has(+ .resurse-card-wide)) { grid-column: span 3; }
+  .resurse-card:not(.resurse-card-wide):not(:has(~ .resurse-card:not(.resurse-card-wide))):nth-child(4n+3) { grid-column: span 2; }
+}
+
 .resurse-card-header {
   display: flex;
   align-items: center;
