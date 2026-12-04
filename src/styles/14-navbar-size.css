@@ -72,6 +72,18 @@
   }
 }
 
+/* ── Last visible link: no space after it ─────────────────────── */
+/* auth.ts appends a hidden mobile-only <li id="nav-auth-mobile-li"> at the
+   end of the list, so `li:last-child` matches that item instead of
+   "Exerciții video", which then kept its margin-right and left a gap
+   inside the pill on its right side. */
+
+@media (min-width: 769px) {
+  .lp-body header nav li:has(+ #nav-auth-mobile-li) a {
+    margin-right: 0;
+  }
+}
+
 /* ── Desktop (≥1101px) ────────────────────────────────────────── */
 
 @media (min-width: 1101px) {
