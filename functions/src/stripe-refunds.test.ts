@@ -10,8 +10,10 @@ interface FakeSessionSpec {
   customer: string;
   clientReferenceId: string | null;
   paymentIntentId: string;
+  mode?: Stripe.Checkout.Session.Mode;
   paymentStatus?: Stripe.Checkout.Session.PaymentStatus;
   chargeRefunded?: boolean;
+  omitLatestCharge?: boolean;
   metadata?: Record<string, string>;
 }
 
@@ -40,23 +42,30 @@ function makeCharge(overrides: {
 }
 
 function toStripeSession(spec: FakeSessionSpec): Stripe.Checkout.Session {
+  const mode = spec.mode ?? 'payment';
   return {
     id: spec.id,
     object: 'checkout.session',
+    mode,
     status: 'complete',
     customer: spec.customer,
     client_reference_id: spec.clientReferenceId,
     payment_status: spec.paymentStatus ?? 'paid',
     metadata: spec.metadata ?? {},
-    payment_intent: {
-      id: spec.paymentIntentId,
-      object: 'payment_intent',
-      latest_charge: {
-        id: `ch_${spec.paymentIntentId}`,
-        object: 'charge',
-        refunded: spec.chargeRefunded ?? false,
-      },
-    },
+    payment_intent:
+      mode === 'subscription'
+        ? null
+        : {
+            id: spec.paymentIntentId,
+            object: 'payment_intent',
+            latest_charge: spec.omitLatestCharge
+              ? undefined
+              : {
+                  id: `ch_${spec.paymentIntentId}`,
+                  object: 'charge',
+                  refunded: spec.chargeRefunded ?? false,
+                },
+          },
   } as unknown as Stripe.Checkout.Session;
 }
 
@@ -84,6 +93,7 @@ function makeFakeStripe(options: {
   sessions?: FakeSessionSpec[];
   invoicePayments?: FakeInvoicePaymentSpec[];
   deletedCustomers?: string[];
+  customerListError?: Error;
 }): {
   stripe: RefundLookupStripeClient;
   sessionListCalls: Stripe.Checkout.SessionListParams[];
@@ -100,6 +110,9 @@ function makeFakeStripe(options: {
       sessions: {
         list: async (params) => {
           sessionListCalls.push(params);
+          if (params.customer && options.customerListError) {
+            throw options.customerListError;
+          }
           if (params.customer && deletedCustomers.has(params.customer)) {
             const err = new Error(`No such customer: '${params.customer}'`) as Error & {
               code?: string;
@@ -354,5 +367,115 @@ describe('findRefundedPurchase', () => {
       makeCharge({ paymentIntent: 'pi_adm_del', customer: 'cus_deleted' }),
     );
     assert.deepEqual(result, { kind: 'fixed_term', uid: 'uid-del-adm', billing: 'admitere' });
+  });
+
+  it('falls back to invoicePayments for a first Lunar payment that has a Checkout Session', async () => {
+    const { stripe, sessionListCalls, invoicePaymentListCalls } = makeFakeStripe({
+      sessions: [
+        {
+          id: 'cs_sub_first',
+          customer: 'cus_lunar',
+          clientReferenceId: 'uid-lunar-first',
+          paymentIntentId: 'pi_lunar_first',
+          mode: 'subscription',
+          metadata: { billing: 'monthly' },
+        },
+      ],
+      invoicePayments: [
+        {
+          paymentIntentId: 'pi_lunar_first',
+          invoice: { subscriptionId: 'sub_lunar_first', uid: 'uid-lunar-first' },
+        },
+      ],
+    });
+
+    const result = await findRefundedPurchase(
+      stripe,
+      makeCharge({ paymentIntent: 'pi_lunar_first', customer: 'cus_lunar' }),
+    );
+    assert.deepEqual(result, {
+      kind: 'subscription',
+      uid: 'uid-lunar-first',
+      subscriptionId: 'sub_lunar_first',
+    });
+    assert.equal(sessionListCalls.length, 1);
+    assert.deepEqual(sessionListCalls[0], { payment_intent: 'pi_lunar_first', limit: 1 });
+    assert.equal(invoicePaymentListCalls.length, 1);
+  });
+
+  it('resolves a one-time purchase without listing customer sessions when charge.customer is null', async () => {
+    const { stripe, sessionListCalls } = makeFakeStripe({
+      sessions: [
+        {
+          id: 'cs_no_cus',
+          customer: 'cus_1',
+          clientReferenceId: 'uid-no-cus',
+          paymentIntentId: 'pi_no_cus',
+          chargeRefunded: true,
+          metadata: { billing: 'preadmitere' },
+        },
+      ],
+    });
+
+    const result = await findRefundedPurchase(
+      stripe,
+      makeCharge({ paymentIntent: 'pi_no_cus', customer: null }),
+    );
+    assert.deepEqual(result, { kind: 'fixed_term', uid: 'uid-no-cus', billing: 'preadmitere' });
+    assert.equal(sessionListCalls.length, 1);
+  });
+
+  it('rethrows non-resource_missing errors when listing customer sessions', async () => {
+    const { stripe } = makeFakeStripe({
+      sessions: [
+        {
+          id: 'cs_transient',
+          customer: 'cus_1',
+          clientReferenceId: 'uid-transient',
+          paymentIntentId: 'pi_transient',
+          chargeRefunded: true,
+          metadata: { billing: 'admitere' },
+        },
+      ],
+      customerListError: new Error('Stripe API temporarily unavailable'),
+    });
+
+    await assert.rejects(
+      () => findRefundedPurchase(stripe, makeCharge({ paymentIntent: 'pi_transient', customer: 'cus_1' })),
+      /Stripe API temporarily unavailable/,
+    );
+  });
+
+  it('ignores a sibling session whose expanded payment_intent has no latest_charge', async () => {
+    const { stripe } = makeFakeStripe({
+      sessions: [
+        {
+          id: 'cs_sim_refunded',
+          customer: 'cus_1',
+          clientReferenceId: 'uid-undef-charge',
+          paymentIntentId: 'pi_sim_1',
+          chargeRefunded: true,
+          metadata: { simulationId: 'simulation_test' },
+        },
+        {
+          id: 'cs_sim_missing_charge',
+          customer: 'cus_1',
+          clientReferenceId: 'uid-undef-charge',
+          paymentIntentId: 'pi_sim_2',
+          omitLatestCharge: true,
+          metadata: { simulationId: 'simulation_test' },
+        },
+      ],
+    });
+
+    const result = await findRefundedPurchase(
+      stripe,
+      makeCharge({ paymentIntent: 'pi_sim_1', customer: 'cus_1' }),
+    );
+    assert.deepEqual(result, {
+      kind: 'simulation',
+      uid: 'uid-undef-charge',
+      simulationId: 'simulation_test',
+    });
   });
 });
