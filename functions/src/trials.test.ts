@@ -74,7 +74,7 @@ const PAST = Timestamp.fromDate(new Date('2026-05-31T23:59:59Z'));
 const FUTURE = Timestamp.fromDate(new Date('2026-07-31T20:59:59Z'));
 
 describe('runExpireUsers', () => {
-  it('expires Fixed-term paid accounts and migrated Gumroad monthly accounts, while skipping Stripe Lunar accounts', async () => {
+  it('expires Fixed-term paid accounts and migrated monthly accounts, while skipping Stripe Lunar accounts', async () => {
     const db = new FakeExpiryFirestore({
       'fixed-preadmitere': {
         status: 'paid',
