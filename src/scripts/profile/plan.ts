@@ -53,6 +53,38 @@ export function renderCheckoutMessage(message: string): void {
   container.replaceChildren(text);
 }
 
+function manageControlHtml(userData: UserDoc<Timestamp>, isSubscription: boolean): string {
+  if (userData.stripeCustomerId) {
+    return `
+        <button class="profile-btn-secondary" id="btn-open-portal" style="margin-top:0.75rem">${isSubscription ? 'Gestionează abonamentul' : 'Vezi plățile'}</button>
+        <p class="profile-feedback error" id="portal-feedback" role="alert"></p>`;
+  }
+  if (isSubscription && userData.gumroadSubscriptionId) {
+    const manageUrl = `https://gumroad.com/subscriptions/${encodeURIComponent(userData.gumroadSubscriptionId)}/manage`;
+    return `<a class="profile-btn-secondary" href="${manageUrl}" target="_blank" rel="noopener noreferrer">Gestionează abonamentul</a>`;
+  }
+  return '';
+}
+
+function bindPortalButton(): void {
+  const button = document.getElementById('btn-open-portal');
+  const feedback = document.getElementById('portal-feedback');
+  if (!(button instanceof HTMLButtonElement) || !feedback) return;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    feedback.textContent = '';
+    try {
+      const { openCustomerPortal } = await import('../../lib/firebase/checkout');
+      await openCustomerPortal();
+    } catch (e) {
+      console.error('[Profile] Portalul de plăți nu s-a deschis:', e);
+      feedback.textContent = 'Nu am putut deschide pagina de gestionare. Încearcă din nou.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): void {
   const container = document.getElementById('profile-plan-content');
   if (!container) return;
@@ -104,12 +136,15 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
   ];
   const plusBenefits = ['Tot ce include Standard', 'Acces la toate resursele premium', 'Suport prioritar'];
 
-  const manageUrl = userData.gumroadSubscriptionId
-    ? `https://gumroad.com/subscriptions/${encodeURIComponent(userData.gumroadSubscriptionId)}/manage`
-    : null;
-
-  const isFixedTerm = userData.billing === 'preadmitere' || userData.billing === 'admitere';
-  const isSubscription = !isFixedTerm && !!userData.gumroadSubscriptionId;
+  const isStripeSubscription = userData.billing === 'monthly';
+  const isSubscription =
+    isPaid && (isStripeSubscription || (!userData.billing && !!userData.gumroadSubscriptionId));
+  const manageControl = manageControlHtml(userData, isSubscription);
+  const subscriptionEndText =
+    accessUntilText ??
+    (userData.pendingCancellationAt
+      ? formatRoDate(new Date(userData.pendingCancellationAt))
+      : 'data din emailul Gumroad');
 
   const cancelSection = isPaid
     ? `
@@ -120,9 +155,12 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
         <p class="profile-label">Gestionare abonament</p>
         ${
           isPendingCancellation
-            ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${userData.pendingCancellationAt ? formatRoDate(new Date(userData.pendingCancellationAt)) : 'data din emailul Gumroad'}</strong>. Accesul rămâne activ până atunci.</p>`
-            : `<a class="profile-btn-secondary" href="${manageUrl}" target="_blank" rel="noopener noreferrer">Gestionează abonamentul</a>`
+            ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${subscriptionEndText}</strong>. Accesul rămâne activ până atunci.</p>`
+            : isStripeSubscription && accessUntilText
+              ? `<p class="profile-muted">Abonamentul se reînnoiește automat pe <strong>${accessUntilText}</strong>.</p>`
+              : ''
         }
+        ${isStripeSubscription || !isPendingCancellation ? manageControl : ''}
         ${
           userData.billing
             ? ''
@@ -136,6 +174,7 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
             ? `Ai acces complet până pe <strong>${accessUntilText}</strong> inclusiv.`
             : 'Ai acces complet pe perioada planului cumpărat.'
         } Nu se reînnoiește automat.</p>
+        ${manageControl}
         ${
           userData.billing
             ? ''
@@ -145,7 +184,14 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
       }
     </div>
   `
-    : '';
+    : manageControl
+      ? `
+    <div class="profile-cancel-section">
+      <p class="profile-label">Plățile tale</p>
+      ${manageControl}
+    </div>
+  `
+      : '';
 
   const upgradeSection = isPaid
     ? ''
@@ -194,6 +240,7 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
   `;
 
   if (!isPaid) bindPlanPicker(user, container);
+  bindPortalButton();
 }
 
 /** Plan picker of a free account: Standard / Student Plus columns and the billing toggle. */
