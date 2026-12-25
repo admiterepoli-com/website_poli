@@ -114,9 +114,13 @@ function planAccess(doc: GumroadUserDoc): UserMigrationPlan['set'] {
   if (doc.billing) return {};
   const product = withoutSeller(doc.gumroadProduct ?? '');
   const billing = billingOf(doc, product);
-  if (!billing) return {};
-  if (billing !== 'monthly' || !hasStudentPlus(doc)) return { billing };
-  return { billing, status: 'pending_cancellation', accessUntil: subscriptionEnd(doc, product) };
+  if (hasStudentPlus(doc)) {
+    if (billing === 'monthly') {
+      return { billing, status: 'pending_cancellation', accessUntil: subscriptionEnd(doc, product) };
+    }
+    if (!doc.accessUntil) throw new Error('a paid account without accessUntil would never expire');
+  }
+  return billing ? { billing } : {};
 }
 
 /**
