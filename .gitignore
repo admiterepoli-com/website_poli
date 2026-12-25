@@ -27,3 +27,6 @@ dist/
 
 # Function secrets for the Firebase emulator (Stripe test key, copied by ./setup)
 .secret.local
+
+# Firebase emulator logs
+*-debug.log

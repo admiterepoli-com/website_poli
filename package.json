@@ -17,6 +17,9 @@
     "visual": "node scripts/visual.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "bench": "node scripts/bench.ts",
+    "test:bench": "playwright test --config playwright.bench.config.ts",
+    "stripe:setup": "node --env-file=functions/.secret.local scripts/stripe-setup.ts",
     "typecheck": "astro check && tsc --noEmit"
   },
   "devDependencies": {
@@ -29,11 +32,13 @@
     "cheerio": "^1.2.0",
     "eslint": "^10.15.0",
     "eslint-plugin-astro": "^3.2.1",
+    "firebase-tools": "^16.0.1",
     "pixelmatch": "^8.0.0",
     "playwright": "^1.65.1",
     "pngjs": "^7.0.0",
     "prettier": "^3.10.1",
     "prettier-plugin-astro": "^1.1.2",
+    "stripe": "^23.4.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.2",
     "vitest": "^5.1.0"
