@@ -134,7 +134,7 @@ setup_c() ( cd "$1" && c_configure )
 
 check_secrets() {
   need gitleaks "see the blueprint's tools/README.md"
-  step "secrets" gitleaks detect --no-banner --redact --source .
+  step "secrets" gitleaks detect --no-banner --redact --source . --log-opts=HEAD
 }
 
 setup_env() {
