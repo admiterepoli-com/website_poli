@@ -14,6 +14,7 @@ import {
   type StripeWebhookResponse,
   type StripeWebhookUserWrite,
 } from './stripe-webhook.js';
+import { applyWebhookWrite } from './stripe-webhook-test-helpers.js';
 
 const WEBHOOK_SECRET = 'whsec_test_subscription_secret';
 const stripeClient = new Stripe('sk_test_subscription_webhook_unit');
@@ -106,13 +107,6 @@ function buildSubscriptionEvent(
   } as Stripe.Event;
 }
 
-function applyWrite(current: UserDoc<Timestamp> | null, write: StripeWebhookUserWrite): UserDoc<Timestamp> {
-  if (write.status === 'free') {
-    return { ...(current ?? {}), status: 'free' };
-  }
-  return { ...(current ?? {}), ...write };
-}
-
 class FakeWebhookFirestore implements StripeWebhookFirestore {
   readonly writes: Array<{ uid: string; data: StripeWebhookUserWrite }> = [];
   readonly users: Map<string, UserDoc<Timestamp>>;
@@ -132,7 +126,7 @@ class FakeWebhookFirestore implements StripeWebhookFirestore {
         set: async (data: StripeWebhookUserWrite, options: { merge: true }) => {
           assert.deepEqual(options, { merge: true });
           this.writes.push({ uid, data });
-          this.users.set(uid, applyWrite(this.users.get(uid) ?? null, data));
+          this.users.set(uid, applyWebhookWrite(this.users.get(uid) ?? null, data));
         },
       }),
     };
@@ -338,10 +332,10 @@ describe('planStripeWebhookWrite (subscriptions)', () => {
 
     const first = planStripeWebhookWrite(event, initial);
     assert.ok(first);
-    const afterFirst = applyWrite(initial, first.data);
+    const afterFirst = applyWebhookWrite(initial, first.data);
 
     const second = planStripeWebhookWrite(event, afterFirst);
-    const afterSecond = second ? applyWrite(afterFirst, second.data) : afterFirst;
+    const afterSecond = second ? applyWebhookWrite(afterFirst, second.data) : afterFirst;
 
     assert.equal(afterSecond.status, 'pending_cancellation');
     assert.equal(afterSecond.accessUntil?.toMillis(), PERIOD_END_1 * 1000);
@@ -365,7 +359,7 @@ describe('planStripeWebhookWrite (subscriptions)', () => {
       },
     );
     assert.ok(deleteWrite);
-    const afterDelete = applyWrite(
+    const afterDelete = applyWebhookWrite(
       {
         status: 'pending_cancellation',
         billing: 'monthly',
@@ -387,7 +381,7 @@ describe('planStripeWebhookWrite (subscriptions)', () => {
       buildSubscriptionEvent('customer.subscription.updated', staleUpdatedSub, 1_780_000_500, 'evt_upd_old'),
       afterDelete,
     );
-    const finalDoc = staleWrite ? applyWrite(afterDelete, staleWrite.data) : afterDelete;
+    const finalDoc = staleWrite ? applyWebhookWrite(afterDelete, staleWrite.data) : afterDelete;
     assert.equal(finalDoc.status, 'free');
   });
 

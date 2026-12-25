@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserDoc } from '../../types/firestore';
 import { CHECKOUT_WAIT_TIMEOUT_MS, waitForCheckoutCompletion } from './checkout-wait';
-import { paidPlanOfUser } from './format';
 
 describe('waitForCheckoutCompletion', () => {
   beforeEach(() => {
@@ -160,23 +159,38 @@ describe('waitForCheckoutCompletion', () => {
     expect(onTimeout).not.toHaveBeenCalled();
     expect(onPaid).not.toHaveBeenCalled();
   });
-});
 
-describe('paidPlanOfUser', () => {
-  it('reads the plan directly from billing', () => {
-    expect(paidPlanOfUser({ billing: 'preadmitere' })).toBe('preadmitere');
-    expect(paidPlanOfUser({ billing: 'admitere' })).toBe('admitere');
-    expect(paidPlanOfUser({ billing: 'monthly' })).toBe('monthly');
-  });
+  it('supports a custom isPurchased predicate for a Free account buying a single simulation', () => {
+    let listener: ((data: UserDoc) => void) | undefined;
+    const unsubscribe = vi.fn();
+    const onPaid = vi.fn();
+    const onTimeout = vi.fn();
 
-  it('prefers billing over a legacy gumroadProduct field', () => {
-    expect(paidPlanOfUser({ billing: 'admitere', gumroadProduct: 'student-plus-preadmitere' })).toBe(
-      'admitere',
-    );
-  });
+    waitForCheckoutCompletion({
+      subscribe: (onData) => {
+        listener = onData;
+        return unsubscribe;
+      },
+      isPurchased: (data) => data.purchasedSimulations?.includes('simulation_test') ?? false,
+      onPaid,
+      onTimeout,
+    });
 
-  it('falls back to gumroadProduct when billing is absent, and defaults to monthly', () => {
-    expect(paidPlanOfUser({ gumroadProduct: 'student-plus-preadmitere' })).toBe('preadmitere');
-    expect(paidPlanOfUser({})).toBe('monthly');
+    listener?.({ status: 'free', purchasedSimulations: ['simulare_09_05'] });
+    expect(onPaid).not.toHaveBeenCalled();
+    expect(unsubscribe).not.toHaveBeenCalled();
+
+    const purchasedDoc: UserDoc = {
+      status: 'free',
+      purchasedSimulations: ['simulare_09_05', 'simulation_test'],
+    };
+    listener?.(purchasedDoc);
+
+    expect(onPaid).toHaveBeenCalledTimes(1);
+    expect(onPaid).toHaveBeenCalledWith(purchasedDoc);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS);
+    expect(onTimeout).not.toHaveBeenCalled();
   });
 });

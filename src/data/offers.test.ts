@@ -56,8 +56,11 @@ describe('PAID_SIMULATION_OFFERS', () => {
     }
   });
 
-  it.each(offers)('%s sells separately only with both a Gumroad page and a price', (simId, offer) => {
-    expect(offer.buyUrl === null).toBe(offer.price === null);
-    if (offer.buyUrl !== null) expect(offer.buyUrl).toBe(`https://admiterepoli.gumroad.com/l/${simId}`);
+  it.each(offers)('%s has a Stripe lookup key, no Gumroad buyUrl, and stays at price null', (_, offer) => {
+    const record = offer as unknown as Record<string, unknown>;
+    expect('buyUrl' in record).toBe(false);
+    expect(typeof record['lookupKey']).toBe('string');
+    expect((record['lookupKey'] as string).length).toBeGreaterThan(0);
+    expect(offer.price).toBeNull();
   });
 });

@@ -1,11 +1,15 @@
+import { defineBoolean } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
-import type { CheckoutSessionResult, StudentPlusLookupKeys } from '../../shared/checkout.js';
+import type { CheckoutSessionResult, SimulationId, StudentPlusLookupKeys } from '../../shared/checkout.js';
 import type { BillingId, UserDoc } from '../../shared/firestore.js';
 import { siteFirestore } from './firebase.js';
+import { isSimulationId, PAID_SIMULATIONS } from './paid-simulations.js';
 import { siteOrigin } from './site.js';
 import { stripeClient, stripeSecretKey } from './stripe.js';
+
+const allowTestSimulation = defineBoolean('ALLOW_TEST_SIMULATION', { default: false });
 
 const LOOKUP_KEYS = {
   monthly: 'student_plus_monthly',
@@ -52,12 +56,15 @@ export interface CheckoutDeps {
   db: CheckoutFirestore;
   stripe: CheckoutStripeClient;
   siteOrigin: string;
+  allowTestSimulation?: boolean;
 }
 
-interface CheckoutOrder {
-  billing: BillingId;
-  cancelPath: string;
-}
+type CheckoutOrder = { cancelPath: string } & ({ billing: BillingId } | { simulationId: SimulationId });
+
+type CheckoutItem = { lookupKey: string; successPath: string } & Pick<
+  Stripe.Checkout.SessionCreateParams,
+  'mode' | 'subscription_data' | 'metadata'
+>;
 
 function isBillingId(value: unknown): value is BillingId {
   return typeof value === 'string' && Object.hasOwn(LOOKUP_KEYS, value);
@@ -66,14 +73,50 @@ function isBillingId(value: unknown): value is BillingId {
 function readOrder(data: unknown): CheckoutOrder {
   const input: { billing?: unknown; simulationId?: unknown; cancelPath?: unknown } =
     typeof data === 'object' && data !== null ? data : {};
-  const { billing, simulationId, cancelPath } = input;
-  if (typeof simulationId === 'string') {
-    throw new HttpsError('unimplemented', 'This purchase is not sold through Stripe yet.');
+  const { billing, simulationId } = input;
+  const cancelPath = typeof input.cancelPath === 'string' ? input.cancelPath : '/';
+  if (simulationId !== undefined) {
+    if (!isSimulationId(simulationId)) throw new HttpsError('invalid-argument', 'Unknown simulation.');
+    return { simulationId, cancelPath };
   }
   if (!isBillingId(billing)) {
     throw new HttpsError('invalid-argument', 'Expected a billing option.');
   }
-  return { billing, cancelPath: typeof cancelPath === 'string' ? cancelPath : '/' };
+  return { billing, cancelPath };
+}
+
+function planItem(billing: BillingId, uid: string, user: UserDoc | undefined): CheckoutItem {
+  if (user?.status === 'paid' || user?.status === 'pending_cancellation') {
+    throw new HttpsError('failed-precondition', 'This account already has Student Plus.');
+  }
+  return {
+    ...(billing === 'monthly'
+      ? { mode: 'subscription', subscription_data: { metadata: { uid } } }
+      : { mode: 'payment' }),
+    lookupKey: LOOKUP_KEYS[billing],
+    metadata: { billing },
+    successPath: '/profil?checkout=success',
+  };
+}
+
+function simulationItem(
+  simulationId: SimulationId,
+  user: UserDoc | undefined,
+  isTestSimulationAllowed: boolean,
+): CheckoutItem {
+  const { price, lookupKey, path } = PAID_SIMULATIONS[simulationId];
+  if (price === null || (simulationId === 'simulation_test' && !isTestSimulationAllowed)) {
+    throw new HttpsError('invalid-argument', 'This simulation is not sold separately.');
+  }
+  if (user?.purchasedSimulations?.includes(simulationId)) {
+    throw new HttpsError('failed-precondition', 'This account already has this simulation.');
+  }
+  return {
+    mode: 'payment',
+    lookupKey,
+    metadata: { simulationId },
+    successPath: `${path}?checkout=success`,
+  };
 }
 
 function urlOnSite(path: string, origin: string): string {
@@ -111,19 +154,20 @@ async function createCustomer(
 
 export async function handleCreateCheckoutSession(
   request: CheckoutCallableRequest,
-  { db, stripe, siteOrigin }: CheckoutDeps,
+  { db, stripe, siteOrigin, allowTestSimulation = false }: CheckoutDeps,
 ): Promise<CheckoutSessionResult> {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to buy.');
   const { uid, token } = request.auth;
-  const { billing, cancelPath } = readOrder(request.data);
+  const order = readOrder(request.data);
 
   const userRef = db.collection('users').doc(uid);
   const user = (await userRef.get()).data();
-  if (user?.status === 'paid' || user?.status === 'pending_cancellation') {
-    throw new HttpsError('failed-precondition', 'This account already has Student Plus.');
-  }
+  const { lookupKey, successPath, ...sessionParams } =
+    'simulationId' in order
+      ? simulationItem(order.simulationId, user, allowTestSimulation)
+      : planItem(order.billing, uid, user);
 
-  const price = await findPriceId(stripe, LOOKUP_KEYS[billing]);
+  const price = await findPriceId(stripe, lookupKey);
 
   let customer = user?.stripeCustomerId;
   if (!customer) {
@@ -132,18 +176,15 @@ export async function handleCreateCheckoutSession(
   }
 
   const session = await stripe.checkout.sessions.create({
-    ...(billing === 'monthly'
-      ? { mode: 'subscription', subscription_data: { metadata: { uid } } }
-      : { mode: 'payment' }),
+    ...sessionParams,
     locale: 'ro',
     customer,
     client_reference_id: uid,
     line_items: [{ price, quantity: 1 }],
-    metadata: { billing },
     consent_collection: { terms_of_service: 'required' },
     custom_text: { terms_of_service_acceptance: { message: withdrawalWaiver(siteOrigin) } },
-    success_url: `${siteOrigin}/profil?checkout=success`,
-    cancel_url: urlOnSite(cancelPath, siteOrigin),
+    success_url: `${siteOrigin}${successPath}`,
+    cancel_url: urlOnSite(order.cancelPath, siteOrigin),
   });
   if (!session.url) throw new HttpsError('internal', 'Stripe returned no Checkout URL.');
   return { url: session.url };
@@ -154,5 +195,6 @@ export const createCheckoutSession = onCall({ secrets: [stripeSecretKey] }, (req
     db: siteFirestore(),
     stripe: stripeClient(),
     siteOrigin: siteOrigin.value(),
+    allowTestSimulation: allowTestSimulation.value(),
   }),
 );

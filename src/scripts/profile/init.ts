@@ -3,12 +3,13 @@
  * A visitor who is not signed in is sent to the home page.
  */
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, type Timestamp } from 'firebase/firestore';
+import { doc, getDoc, type Timestamp } from 'firebase/firestore';
 
 import type { UserDoc } from '../../types/firestore';
 import { auth, db } from '../../lib/firebase/app';
+import { waitForCheckoutCompletion } from '../../lib/firebase/checkout-wait';
+import { watchUserDoc } from '../../lib/firebase/user-doc';
 import { renderAccountSection } from './account';
-import { waitForCheckoutCompletion } from './checkout-wait';
 import { renderCheckoutMessage, renderPlanSection } from './plan';
 import { renderResultsSection } from './results';
 
@@ -18,12 +19,7 @@ const UPGRADE_WAIT_MS = 3000;
 function watchCheckout(user: User): void {
   renderCheckoutMessage('Confirmăm plata… Planul tău apare aici în câteva secunde.');
   waitForCheckoutCompletion<Timestamp>({
-    subscribe: (onData) =>
-      onSnapshot(
-        doc(db, 'users', user.uid),
-        (snap) => onData((snap.data() as UserDoc<Timestamp> | undefined) ?? {}),
-        (e) => console.error('[Profile] Nu se poate urmări plata:', e),
-      ),
+    subscribe: (onData) => watchUserDoc(user.uid, onData),
     onPaid: (userData) => {
       history.replaceState(null, '', window.location.pathname);
       renderPlanSection(user, userData);

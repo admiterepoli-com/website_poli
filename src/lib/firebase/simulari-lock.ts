@@ -13,6 +13,7 @@ import { hasSimulationAccess } from './access';
 import { db } from './app';
 import { scheduleGateUnlock } from './exam-gate';
 import { errorInfo } from './errors';
+import { BUY_SIMULATION_ATTR, bindSimulationBuyButton, isSoldSeparately } from './simulation-checkout';
 
 type GateUser = Pick<User, 'uid' | 'email'>;
 
@@ -22,12 +23,12 @@ export interface PaidSimulationConfig {
   headerId: string;
   /** `id` of the dropdown that holds the block's `.sub-links`. */
   dropdownId: string;
-  /** Gumroad product permalink. */
+  /** `purchasedSimulations` entry. */
   simId: PaidSimulationId;
   /** Name used in the lock card, e.g. `Simularea #4`. */
   label: string;
-  /** Gumroad page of the separate purchase; `null` = only through the upgrade modal. */
-  buyUrl: string | null;
+  /** Price of the separate purchase in RON; `null` = only through the upgrade modal. */
+  price: number | null;
   /**
    * Simulation not opened yet: until then the entry is locked for everyone, payers included.
    * The "not started yet" card shows it as Bucharest time (`21 iulie, ora 17:00`).
@@ -46,25 +47,25 @@ const originalDropdownHTML = new WeakMap<HTMLElement, string>();
 
 /* ── Gate blocuri simulări plătite pe simulari.html ──────────── */
 
-// Simulările plătite listate în arhivă. `simId` = product_permalink-ul Gumroad.
+// Simulările plătite listate în arhivă. `simId` = intrarea din purchasedSimulations.
 // `unlocksAtTimestamp` (opţional) = simulare încă nedeschisă: intrarea apare în arhivă, dar
 // cu lăcăt pentru toată lumea, inclusiv plătitori. Dacă se pune, se ia din
 // PAID_SIMULATION_OFFERS[simId].startsAt (src/data/offers.ts), ca la gate şi barem.
-// `label` şi `buyUrl` vin tot de acolo (sursa unică, #144).
+// `label` şi `price` vin tot de acolo (sursa unică, #144).
 export const PAID_SIMULATIONS: readonly PaidSimulationConfig[] = [
   {
     headerId: 'sim3-header',
     dropdownId: 'dropdown-arhiva-sim-3',
     simId: 'simulare_09_05',
     label: PAID_SIMULATION_OFFERS.simulare_09_05.label,
-    buyUrl: PAID_SIMULATION_OFFERS.simulare_09_05.buyUrl,
+    price: PAID_SIMULATION_OFFERS.simulare_09_05.price,
   },
   {
     headerId: 'sim4-header',
     dropdownId: 'dropdown-arhiva-sim-4',
     simId: 'simulare-21-07',
     label: PAID_SIMULATION_OFFERS['simulare-21-07'].label,
-    buyUrl: PAID_SIMULATION_OFFERS['simulare-21-07'].buyUrl,
+    price: PAID_SIMULATION_OFFERS['simulare-21-07'].price,
   },
 ];
 
@@ -81,6 +82,13 @@ export function formatUnlockLabel(at: Date): string {
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((p) => p.type === type)?.value ?? '';
   return `${part('day')} ${part('month')}, ora ${part('hour')}:${part('minute')}`;
+}
+
+export type SimulariLockAction = 'none' | 'upgrade' | 'buy-simulation';
+
+export function decideSimulariLockAction(price: number | null, isPaid: boolean): SimulariLockAction {
+  if (isPaid) return 'none';
+  return isSoldSeparately(price) ? 'buy-simulation' : 'upgrade';
 }
 
 export async function applySimulariPaidLinks(user: GateUser | null): Promise<void> {
@@ -114,7 +122,7 @@ export async function applySimulariPaidLinks(user: GateUser | null): Promise<voi
 }
 
 export function applySimulariLock(block: SimulariBlock, user: GateUser | null, isPaid: boolean): void {
-  const { header, dropdown, label, buyUrl, unlocksAtTimestamp } = block;
+  const { header, dropdown, simId, label, price, unlocksAtTimestamp } = block;
 
   let originalHTML = originalDropdownHTML.get(dropdown);
   if (!originalHTML) {
@@ -147,11 +155,11 @@ export function applySimulariLock(block: SimulariBlock, user: GateUser | null, i
   const subLinks = dropdown.querySelector('.sub-links');
   if (!subLinks) return;
 
-  const buyBtn = buyUrl
-    ? `<a href="${buyUrl}${user ? '?wanted=true&email=' + encodeURIComponent(user.email || '') : ''}" target="_blank" rel="noopener" style="display:inline-block;padding:0.6rem 1.4rem;background:var(--accent2);color:#fff;border-radius:8px;font-weight:600;font-size:0.95rem;text-decoration:none;">
-        Cumpără acces
-       </a>`
-    : `<button onclick="openUpgradeModal()" style="font-family:inherit;padding:0.6rem 1.4rem;background:var(--accent2);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:0.95rem;cursor:pointer;">
+  const buyTrigger =
+    decideSimulariLockAction(price, isPaid) === 'buy-simulation'
+      ? BUY_SIMULATION_ATTR
+      : 'onclick="openUpgradeModal()"';
+  const buyBtn = `<button ${buyTrigger} style="font-family:inherit;padding:0.6rem 1.4rem;background:var(--accent2);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:0.95rem;cursor:pointer;">
         Cumpără acces
        </button>`;
 
@@ -181,6 +189,7 @@ export function applySimulariLock(block: SimulariBlock, user: GateUser | null, i
         ? `<span style="padding:0.6rem 1.4rem;color:var(--accent3);font-weight:600;font-size:0.95rem;">Ai deja acces ✓</span>`
         : authButtons,
     );
+    bindSimulationBuyButton(dropdown, simId, user !== null);
     // La ora de start re-randăm: plătitorii primesc linkurile fără refresh.
     scheduleGateUnlock(unlocksAtTimestamp, () => applySimulariPaidLinks(user));
     return;
@@ -192,4 +201,5 @@ export function applySimulariLock(block: SimulariBlock, user: GateUser | null, i
     `${label} este disponibilă membrilor <strong style="color:#C3D5F0;">Student Plus</strong> sau prin cumpărare separată.`,
     authButtons,
   );
+  bindSimulationBuyButton(dropdown, simId, user !== null);
 }

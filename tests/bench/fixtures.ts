@@ -63,7 +63,15 @@ export async function findAuthUidByEmail(email: string): Promise<string | null> 
 
 export interface FirestoreDocResponse {
   name?: string;
-  fields?: Record<string, { stringValue?: string; booleanValue?: boolean; timestampValue?: string }>;
+  fields?: Record<
+    string,
+    {
+      stringValue?: string;
+      booleanValue?: boolean;
+      timestampValue?: string;
+      arrayValue?: { values?: Array<{ stringValue?: string }> };
+    }
+  >;
 }
 
 export async function getEmulatedUserDoc(uid: string): Promise<FirestoreDocResponse | null> {
