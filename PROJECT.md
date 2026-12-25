@@ -30,7 +30,7 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 - `src/lib/firebase/access.ts`, `simulari-lock.ts`, `exam-gate.ts`, `src/scripts/exercitii-video/`: who can open what, and the buy buttons on locked content.
 - `shared/firestore.d.ts`: the `users/{uid}` document, shared by the site and the functions. Owner: whichever ticket changes it lists the change in its PR; don't change a field another open ticket also changes.
 - `firestore.rules`: who can read and write each Firestore document (database `admiterepoli`). In `users/{uid}` the browser may change only the listed fields; every other field is written by the Cloud Functions. Merging does not publish them: the owner deploys them with `firebase deploy --only firestore:rules`.
-- `functions/src/`: Cloud Functions. Stripe code goes in its own modules (checkout, webhook, portal), each with a handler that takes the Stripe client and Firestore as parameters so tests can pass fakes. `index.ts` only re-exports.
+- `functions/src/`: Cloud Functions. Stripe code goes in its own modules (checkout, webhook, refunds, portal), each with a handler that takes the Stripe client and Firestore as parameters so tests can pass fakes. `index.ts` only re-exports.
 - `src/lib/firebase/bench.ts`: the emulator connection, compiled only into bench builds.
 - `src/bench/`: the test simulation sold only on the bench (`/simulare-test`, lookup key `simulation_test`).
 - `functions/src/paid-simulations.ts`: price, lookup key and page of each simulation the functions sell; `shared/checkout.d.ts` keeps it equal to `offers.ts`.

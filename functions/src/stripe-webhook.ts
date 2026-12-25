@@ -7,6 +7,7 @@ import type { FixedTermBillingId, UserDoc } from '../../shared/firestore.js';
 import { siteFirestore } from './firebase.js';
 import { FIXED_TERM_ACCESS_ENDS, isFixedTermBilling } from './fixed-term-plans.js';
 import { isSimulationId } from './paid-simulations.js';
+import { findRefundedPurchase, type RefundedPurchase } from './stripe-refunds.js';
 import { stripeClient, stripeSecretKey, stripeWebhookSecret } from './stripe.js';
 
 export interface FixedTermPlanWrite {
@@ -52,10 +53,7 @@ export type StripeWebhookUserWrite =
   | RefundPlanWrite
   | SimulationRefundWrite;
 
-export type RefundedPurchase =
-  | { kind: 'fixed_term'; uid: string; billing: FixedTermBillingId }
-  | { kind: 'subscription'; uid: string; subscriptionId: string }
-  | { kind: 'simulation'; uid: string; simulationId: SimulationId };
+export type { RefundedPurchase };
 
 export interface StripeWebhookWrite {
   uid: string;
@@ -186,15 +184,17 @@ function planSubscriptionPurchase(
   return { ...write, paidAt };
 }
 
+function isOnSubscription(user: UserLookup, subscriptionId: string): user is UserDoc<Timestamp> {
+  return (
+    user?.billing === 'monthly' && user.stripeSubscriptionId === subscriptionId && user.status !== 'free'
+  );
+}
+
 function planSubscriptionChange(
   subscription: Stripe.Subscription,
   currentUser: UserLookup,
 ): SubscriptionPlanWrite | SubscriptionEndedWrite | null {
-  const isCurrentPlan =
-    currentUser?.billing === 'monthly' &&
-    currentUser.stripeSubscriptionId === subscription.id &&
-    currentUser.status !== 'free';
-  if (!isCurrentPlan) return null;
+  if (!isOnSubscription(currentUser, subscription.id)) return null;
 
   const write = subscriptionPlanWrite(subscription);
   const isFromEarlierPeriod =
@@ -223,6 +223,32 @@ function planUserWrite(
   return isFixedTermBilling(billing) ? planFixedTermPurchase(billing, paidAt, currentUser) : null;
 }
 
+function planRefund(
+  purchase: RefundedPurchase,
+  refundedAt: Timestamp,
+  currentUser: UserLookup,
+): StripeWebhookWrite | null {
+  const { uid } = purchase;
+  switch (purchase.kind) {
+    case 'fixed_term': {
+      const isCurrentPlan = currentUser?.status === 'paid' && currentUser.billing === purchase.billing;
+      return isCurrentPlan ? { uid, data: { status: 'free', refundedAt } } : null;
+    }
+    case 'subscription': {
+      const { subscriptionId } = purchase;
+      return isOnSubscription(currentUser, subscriptionId)
+        ? { uid, data: { status: 'free', refundedAt }, cancelSubscriptionId: subscriptionId }
+        : null;
+    }
+    case 'simulation': {
+      const { simulationId } = purchase;
+      return currentUser?.purchasedSimulations?.includes(simulationId)
+        ? { uid, data: { purchasedSimulations: FieldValue.arrayRemove(simulationId), refundedAt } }
+        : null;
+    }
+  }
+}
+
 export function planStripeWebhookWrite(
   event: Stripe.Event,
   currentUser: UserDoc<Timestamp> | null,
@@ -230,8 +256,9 @@ export function planStripeWebhookWrite(
   refundedPurchase?: RefundedPurchase | null,
 ): StripeWebhookWrite | null {
   if (event.type === 'charge.refunded') {
-    void refundedPurchase;
-    throw new Error('not implemented');
+    const isFullRefund = event.data.object.refunded;
+    if (!isFullRefund || !refundedPurchase) return null;
+    return planRefund(refundedPurchase, Timestamp.fromMillis(event.created * 1000), currentUser);
   }
   const uid = eventUid(event);
   const data = uid ? planUserWrite(event, currentUser, subscription) : null;
@@ -253,16 +280,43 @@ function verifyEvent(
   }
 }
 
+async function lookUpRefund(
+  charge: Stripe.Charge,
+  lookupRefundedPurchase: StripeWebhookDeps['lookupRefundedPurchase'],
+): Promise<RefundedPurchase | null> {
+  if (!lookupRefundedPurchase) throw new Error('lookupRefundedPurchase is not configured');
+  return lookupRefundedPurchase(charge);
+}
+
+async function cancelSubscriptionNow(
+  { subscriptions }: StripeWebhookStripeClient,
+  subscriptionId: string,
+): Promise<void> {
+  if (!subscriptions.cancel) throw new Error('subscriptions.cancel is not configured');
+  try {
+    await subscriptions.cancel(subscriptionId);
+  } catch (error) {
+    const { status } = await subscriptions.retrieve(subscriptionId);
+    if (status !== 'canceled') throw error;
+  }
+}
+
+function describeChange(data: StripeWebhookUserWrite): string {
+  if (data.status) return `status ${data.status}`;
+  return 'refundedAt' in data ? 'simulation refund' : 'simulation purchase';
+}
+
 async function applyEvent(
   event: Stripe.Event,
   { db, stripe, lookupRefundedPurchase }: Pick<StripeWebhookDeps, 'db' | 'stripe' | 'lookupRefundedPurchase'>,
 ): Promise<void> {
-  if (event.type === 'charge.refunded') {
-    void lookupRefundedPurchase;
-    throw new Error('not implemented');
-  }
-  const uid = eventUid(event);
+  const refundedPurchase =
+    event.type === 'charge.refunded' ? await lookUpRefund(event.data.object, lookupRefundedPurchase) : null;
+  const uid = refundedPurchase?.uid ?? eventUid(event);
   if (!uid) {
+    if (event.type === 'charge.refunded') {
+      console.log(`[Stripe] ${event.id}: charge.refunded matches no purchase to take back`);
+    }
     if (paidCheckoutSession(event)) {
       console.error(`[Stripe] ${event.id}: paid Checkout Session without client_reference_id`);
     }
@@ -273,14 +327,15 @@ async function applyEvent(
   const subscription = subscriptionId ? await stripe.subscriptions.retrieve(subscriptionId) : undefined;
 
   const userRef = db.collection('users').doc(uid);
-  const write = planStripeWebhookWrite(event, (await userRef.get()).data() ?? null, subscription);
+  const currentUser = (await userRef.get()).data() ?? null;
+  const write = planStripeWebhookWrite(event, currentUser, subscription, refundedPurchase);
   if (!write) {
     console.log(`[Stripe] ${event.id}: ${event.type} changes nothing for uid ${uid}`);
     return;
   }
+  if (write.cancelSubscriptionId) await cancelSubscriptionNow(stripe, write.cancelSubscriptionId);
   await userRef.set(write.data, { merge: true });
-  const change = write.data.status ? `status ${write.data.status}` : 'simulation purchase';
-  console.log(`[Stripe] ${event.id}: ${change} applied for uid ${uid}`);
+  console.log(`[Stripe] ${event.id}: ${describeChange(write.data)} applied for uid ${uid}`);
 }
 
 export async function handleStripeWebhook(
@@ -317,10 +372,12 @@ export async function handleStripeWebhook(
   }
 }
 
-export const stripeWebhook = onRequest({ secrets: [stripeSecretKey, stripeWebhookSecret] }, (req, res) =>
-  handleStripeWebhook(req, res, {
+export const stripeWebhook = onRequest({ secrets: [stripeSecretKey, stripeWebhookSecret] }, (req, res) => {
+  const stripe = stripeClient();
+  return handleStripeWebhook(req, res, {
     db: siteFirestore(),
-    stripe: stripeClient(),
+    stripe,
     webhookSecret: stripeWebhookSecret.value(),
-  }),
-);
+    lookupRefundedPurchase: (charge) => findRefundedPurchase(stripe, charge),
+  });
+});
