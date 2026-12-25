@@ -63,6 +63,8 @@ Section 10 of the terms promises that significant changes are announced on the s
 
 - [ ] Run the full bench: `npm run bench` in one terminal and, after `bench: ready`, `npm run test:bench` in another. Stop the bench with Ctrl+C.
 
+  If a spec fails with "Întâmpinăm probleme de conectare" or `ERR_NETWORK_CHANGED`, Chrome dropped a Stripe request because the computer's network changed. Docker containers that keep restarting cause this: stop them and run again.
+
 ## 3. Prepare live Stripe
 
 Nothing in this part is visible to buyers.
