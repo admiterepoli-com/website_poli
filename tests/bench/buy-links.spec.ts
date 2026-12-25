@@ -1,67 +1,16 @@
 import type { Page } from '@playwright/test';
 
-import {
-  BENCH_DATABASE_ID,
-  BENCH_PROJECT_ID,
-  expect,
-  findAuthUidByEmail,
-  readEmulatorPorts,
-  test,
-} from './fixtures';
+import { patchEmulatedUserDoc, signUpToPlanPicker, type BenchAccount } from './accounts';
+import { expect, test } from './fixtures';
 
-async function patchEmulatedUserDoc(
-  uid: string,
-  fields: Record<string, { stringValue?: string; timestampValue?: string }>,
-): Promise<void> {
-  const { firestore } = readEmulatorPorts();
-  const mask = Object.keys(fields)
-    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
-    .join('&');
-  const res = await fetch(
-    `http://127.0.0.1:${firestore}/v1/projects/${BENCH_PROJECT_ID}/databases/${BENCH_DATABASE_ID}/documents/users/${uid}?${mask}`,
-    {
-      method: 'PATCH',
-      headers: {
-        Authorization: 'Bearer owner',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ fields }),
-    },
-  );
-  if (!res.ok) throw new Error(`Firestore emulator PATCH returned ${res.status}`);
-}
-
-async function signUpFreeAccount(page: Page, label: string): Promise<{ email: string; uid: string }> {
-  const email = `bench-buylinks-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-
-  await page.goto('/informatii');
-  await page.locator('header').getByRole('button', { name: 'Sign Up' }).click();
-
-  const registerPanel = page.locator('#auth-panel-register');
-  await expect(registerPanel).toHaveClass(/active/);
-
-  await registerPanel.getByLabel('Email').fill(email);
-  await registerPanel.getByLabel('Parolă').fill('TestParola123!');
-  await registerPanel.getByRole('button', { name: 'Creează cont' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Alege planul tău' })).toBeVisible({ timeout: 15_000 });
-
-  let uid: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        uid = await findAuthUidByEmail(email);
-        return uid;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBeNull();
+async function signUpFreeAccount(page: Page, label: string): Promise<BenchAccount> {
+  const account = await signUpToPlanPicker(page, `buylinks-${label}`);
 
   // Keep the default Standard plan so the account remains Free.
   await page.getByRole('button', { name: 'Începe acum' }).click();
   await expect(page.locator('#auth-modal-overlay')).not.toHaveClass(/open/, { timeout: 10_000 });
 
-  return { email, uid: uid as string };
+  return account;
 }
 
 test('signed-out clicks on video lock, exam gate, and landing pricing open sign-in and do not reach Checkout', async ({

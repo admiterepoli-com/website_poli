@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 
+import { TEST_PASSWORD } from './accounts';
 import {
   BENCH_DATABASE_ID,
   BENCH_PROJECT_ID,
@@ -11,8 +12,6 @@ import {
   test,
   type FirestoreDocResponse,
 } from './fixtures';
-
-const TEST_PASSWORD = 'TestParola123!';
 
 type FirestoreValue =
   | { stringValue: string }

@@ -1,6 +1,15 @@
-import type { Frame, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { expect, findAuthUidByEmail, getEmulatedUserDoc, test } from './fixtures';
+import { signUpToPlanPicker, type BenchAccount } from './accounts';
+import { expect, getEmulatedUserDoc, test } from './fixtures';
+import {
+  fillStripeCard,
+  findPaymentFormFrame,
+  startStudentPlusCheckout,
+  submitStripeCheckout,
+  tickWithdrawalConsent,
+  withdrawalConsentCheckbox,
+} from './stripe';
 
 const PREADMITERE_END_ISO = '2027-04-05T20:59:59Z';
 const ADMITERE_END_ISO = '2027-07-31T20:59:59Z';
@@ -8,96 +17,10 @@ const ADMITERE_END_ISO = '2027-07-31T20:59:59Z';
 async function signUpAndStartFixedTermCheckout(
   page: Page,
   billing: 'preadmitere' | 'admitere',
-): Promise<{ email: string; uid: string }> {
-  const email = `bench-${billing}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-
-  await page.goto('/informatii');
-  await page.locator('header').getByRole('button', { name: 'Sign Up' }).click();
-
-  const registerPanel = page.locator('#auth-panel-register');
-  await expect(registerPanel).toHaveClass(/active/);
-
-  await registerPanel.getByLabel('Email').fill(email);
-  await registerPanel.getByLabel('Parolă').fill('TestParola123!');
-  await registerPanel.getByRole('button', { name: 'Creează cont' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Alege planul tău' })).toBeVisible({ timeout: 15_000 });
-
-  let uid: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        uid = await findAuthUidByEmail(email);
-        return uid;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBeNull();
-
-  const toggleLabel = billing === 'preadmitere' ? 'Preadmitere' : 'Admitere';
-  await page.locator('#plan-toggle').getByRole('button', { name: toggleLabel, exact: true }).click();
-  await page.locator('.plan-card[data-plan="student-plus"]').click();
-  await page.getByRole('button', { name: 'Începe acum' }).click();
-
-  await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-
-  return { email, uid: uid as string };
-}
-
-async function findPaymentFormFrame(page: Page): Promise<Frame> {
-  let paymentFrame: Frame | null = null;
-  await expect
-    .poll(
-      async () => {
-        for (const frame of page.frames()) {
-          const cardInput = frame.getByRole('textbox', { name: /Număr card|Card number/i });
-          if (await cardInput.isVisible().catch(() => false)) {
-            paymentFrame = frame;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 25_000, intervals: [250, 500, 1000] },
-    )
-    .toBe(true);
-  return paymentFrame as Frame;
-}
-
-async function fillStripeCard(frame: Frame, cardNumber: string): Promise<void> {
-  const cardInput = frame.getByRole('textbox', { name: /Număr card|Card number/i });
-  await expect(cardInput).toBeVisible({ timeout: 20_000 });
-  await cardInput.fill(cardNumber);
-  await frame.getByRole('textbox', { name: /Expirare|Expiration/i }).fill('12 / 30');
-  await frame.getByRole('textbox', { name: /Cod de securitate|CVC|Security code/i }).fill('123');
-
-  const nameInput = frame.getByRole('textbox', { name: /Numele cardului|Name on card|Full name/i });
-  if (await nameInput.isVisible()) {
-    await nameInput.fill('Elev Test');
-  }
-}
-
-function withdrawalConsentCheckbox(frame: Frame) {
-  return frame.getByRole('checkbox', { name: /Termenii și condițiile/i });
-}
-
-async function tickWithdrawalConsent(frame: Frame): Promise<void> {
-  const consentCheckbox = withdrawalConsentCheckbox(frame);
-  await expect(consentCheckbox).toBeVisible({ timeout: 15_000 });
-  await expect
-    .poll(
-      async () => {
-        if (await consentCheckbox.isChecked()) return true;
-        await consentCheckbox.click().catch(() => {});
-        return await consentCheckbox.isChecked();
-      },
-      { timeout: 15_000, intervals: [250, 500, 1000] },
-    )
-    .toBe(true);
-}
-
-async function submitStripeCheckout(frame: Frame): Promise<void> {
-  await frame.getByRole('button', { name: /^Plătiți|^Pay/i }).click();
+): Promise<BenchAccount> {
+  const account = await signUpToPlanPicker(page, billing);
+  await startStudentPlusCheckout(page, billing);
+  return account;
 }
 
 async function complete3dsChallenge(page: Page): Promise<void> {
