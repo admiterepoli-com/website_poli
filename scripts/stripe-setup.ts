@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import Stripe from 'stripe';
 
 import { STUDENT_PLUS_LOOKUP_KEYS, STUDENT_PLUS_OFFERS } from '../src/data/offers.ts';
@@ -330,10 +331,15 @@ async function applyStripeSetupPlan(stripe: Stripe, plan: StripeSetupPlan): Prom
 }
 
 async function main(): Promise<void> {
-  const isLive = process.argv.includes('--live');
+  const { values: flags } = parseArgs({
+    args: process.argv.slice(2),
+    options: { check: { type: 'boolean' }, live: { type: 'boolean' } },
+    strict: true,
+    allowPositionals: false,
+  });
   const envKey = process.env['STRIPE_SECRET_KEY'] ?? process.env['STRIPE_API_KEY'];
-  const stripe = new Stripe(isLive ? assertLiveStripeKey(envKey) : assertTestStripeKey(envKey));
-  const catalog = isLive ? LIVE_CATALOG : TEST_CATALOG;
+  const stripe = new Stripe(flags.live ? assertLiveStripeKey(envKey) : assertTestStripeKey(envKey));
+  const catalog = flags.live ? LIVE_CATALOG : TEST_CATALOG;
   const plan = planStripeSetup(await readStripeState(stripe, catalog), STUDENT_PLUS_OFFERS, catalog);
 
   if (plan.inSync) {
@@ -341,7 +347,7 @@ async function main(): Promise<void> {
     return;
   }
   for (const drift of plan.drifts) console.log(`  - ${drift}`);
-  if (process.argv.includes('--check')) {
+  if (flags.check) {
     throw new Error('Stripe differs from offers.ts. Run the script without --check to update it.');
   }
   await applyStripeSetupPlan(stripe, plan);
