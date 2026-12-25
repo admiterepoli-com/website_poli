@@ -74,14 +74,14 @@ export async function startTestSimulationCheckout(page: Page): Promise<void> {
 }
 
 export async function findPaymentFormFrame(page: Page): Promise<Frame> {
-  let paymentFrame: Frame | null = null;
+  const paymentFrames: Frame[] = [];
   await expect
     .poll(
       async () => {
         for (const frame of page.frames()) {
           const cardInput = frame.getByRole('textbox', { name: /Număr card|Card number/i });
           if (await cardInput.isVisible().catch(() => false)) {
-            paymentFrame = frame;
+            paymentFrames.push(frame);
             return true;
           }
         }
@@ -90,7 +90,9 @@ export async function findPaymentFormFrame(page: Page): Promise<Frame> {
       { timeout: 25_000, intervals: [250, 500, 1000] },
     )
     .toBe(true);
-  return paymentFrame as unknown as Frame;
+  const [paymentFrame] = paymentFrames;
+  if (!paymentFrame) throw new Error('Checkout shows no card form');
+  return paymentFrame;
 }
 
 export async function fillStripeCard(frame: Frame, cardNumber: string): Promise<void> {

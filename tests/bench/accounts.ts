@@ -31,18 +31,11 @@ export async function signUpToPlanPicker(page: Page, label: string): Promise<Ben
 
   await expect(page.getByRole('heading', { name: 'Alege planul tău' })).toBeVisible({ timeout: 15_000 });
 
-  let uid: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        uid = await findAuthUidByEmail(email);
-        return uid;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBeNull();
+  await expect.poll(() => findAuthUidByEmail(email), { timeout: 15_000 }).not.toBeNull();
+  const uid = await findAuthUidByEmail(email);
+  if (!uid) throw new Error(`The Auth emulator lost the account ${email}`);
 
-  return { email, uid: uid as unknown as string };
+  return { email, uid };
 }
 
 export async function signInForIdToken(email: string): Promise<string> {

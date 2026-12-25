@@ -30,7 +30,6 @@ test('a Paid account buys the test simulation and keeps its plan unchanged', asy
   const account = await signUpAndBuyStudentPlus(page, 'admitere', 'paid-simulation');
   const paidDoc = await getEmulatedUserDoc(account.uid);
 
-  // A Paid account sees no buy button on the page, because the simulation is already open to it.
   await page.goto(TEST_SIMULATION_PATH);
   await expect(page.locator('#exam-content')).toBeVisible({ timeout: 15_000 });
 
