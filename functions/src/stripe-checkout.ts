@@ -1,14 +1,17 @@
-import { defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
-import type { CheckoutSessionResult } from '../../shared/checkout.js';
-import type { FixedTermBillingId, UserDoc } from '../../shared/firestore.js';
+import type { CheckoutSessionResult, StudentPlusLookupKeys } from '../../shared/checkout.js';
+import type { BillingId, UserDoc } from '../../shared/firestore.js';
 import { siteFirestore } from './firebase.js';
-import { FIXED_TERM_LOOKUP_KEYS, isFixedTermBilling } from './fixed-term-plans.js';
+import { siteOrigin } from './site.js';
 import { stripeClient, stripeSecretKey } from './stripe.js';
 
-const siteOrigin = defineString('SITE_ORIGIN', { default: 'https://admiterepoli.com' });
+const LOOKUP_KEYS = {
+  monthly: 'student_plus_monthly',
+  preadmitere: 'student_plus_preadmitere',
+  admitere: 'student_plus_admitere',
+} as const satisfies StudentPlusLookupKeys;
 
 export interface CheckoutCallableRequest {
   auth?:
@@ -52,18 +55,22 @@ export interface CheckoutDeps {
 }
 
 interface CheckoutOrder {
-  billing: FixedTermBillingId;
+  billing: BillingId;
   cancelPath: string;
+}
+
+function isBillingId(value: unknown): value is BillingId {
+  return typeof value === 'string' && Object.hasOwn(LOOKUP_KEYS, value);
 }
 
 function readOrder(data: unknown): CheckoutOrder {
   const input: { billing?: unknown; simulationId?: unknown; cancelPath?: unknown } =
     typeof data === 'object' && data !== null ? data : {};
   const { billing, simulationId, cancelPath } = input;
-  if (billing === 'monthly' || typeof simulationId === 'string') {
+  if (typeof simulationId === 'string') {
     throw new HttpsError('unimplemented', 'This purchase is not sold through Stripe yet.');
   }
-  if (!isFixedTermBilling(billing)) {
+  if (!isBillingId(billing)) {
     throw new HttpsError('invalid-argument', 'Expected a billing option.');
   }
   return { billing, cancelPath: typeof cancelPath === 'string' ? cancelPath : '/' };
@@ -116,7 +123,7 @@ export async function handleCreateCheckoutSession(
     throw new HttpsError('failed-precondition', 'This account already has Student Plus.');
   }
 
-  const price = await findPriceId(stripe, FIXED_TERM_LOOKUP_KEYS[billing]);
+  const price = await findPriceId(stripe, LOOKUP_KEYS[billing]);
 
   let customer = user?.stripeCustomerId;
   if (!customer) {
@@ -125,7 +132,9 @@ export async function handleCreateCheckoutSession(
   }
 
   const session = await stripe.checkout.sessions.create({
-    mode: 'payment',
+    ...(billing === 'monthly'
+      ? { mode: 'subscription', subscription_data: { metadata: { uid } } }
+      : { mode: 'payment' }),
     locale: 'ro',
     customer,
     client_reference_id: uid,

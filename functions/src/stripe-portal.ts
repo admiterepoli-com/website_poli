@@ -1,13 +1,11 @@
-import { defineString } from 'firebase-functions/params';
-import { onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
 import type { PortalSessionResult } from '../../shared/checkout.js';
 import type { UserDoc } from '../../shared/firestore.js';
 import { siteFirestore } from './firebase.js';
+import { siteOrigin } from './site.js';
 import { stripeClient, stripeSecretKey } from './stripe.js';
-
-const siteOrigin = defineString('SITE_ORIGIN', { default: 'https://admiterepoli.com' });
 
 export interface PortalCallableRequest {
   auth?:
@@ -43,11 +41,20 @@ export interface PortalDeps {
 
 export async function handleCreatePortalSession(
   request: PortalCallableRequest,
-  deps: PortalDeps,
+  { db, stripe, siteOrigin }: PortalDeps,
 ): Promise<PortalSessionResult> {
-  void request;
-  void deps;
-  throw new Error('not implemented');
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to manage your payments.');
+
+  const user = (await db.collection('users').doc(request.auth.uid).get()).data();
+  if (!user?.stripeCustomerId) {
+    throw new HttpsError('failed-precondition', 'This account has no Stripe payments.');
+  }
+
+  const { url } = await stripe.billingPortal.sessions.create({
+    customer: user.stripeCustomerId,
+    return_url: `${siteOrigin}/profil`,
+  });
+  return { url };
 }
 
 export const createPortalSession = onCall({ secrets: [stripeSecretKey] }, (request) =>
