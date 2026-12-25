@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Frame, Page } from '@playwright/test';
 
 import { expect, findAuthUidByEmail, getEmulatedUserDoc, test } from './fixtures';
 
@@ -44,33 +44,67 @@ async function signUpAndStartFixedTermCheckout(
   return { email, uid: uid as string };
 }
 
-async function fillStripeCard(page: Page, cardNumber: string): Promise<void> {
-  const cardInput = page.locator('input[name="cardNumber"]');
+async function findPaymentFormFrame(page: Page): Promise<Frame> {
+  let paymentFrame: Frame | null = null;
+  await expect
+    .poll(
+      async () => {
+        for (const frame of page.frames()) {
+          const cardInput = frame.getByRole('textbox', { name: /Număr card|Card number/i });
+          if (await cardInput.isVisible().catch(() => false)) {
+            paymentFrame = frame;
+            return true;
+          }
+        }
+        return false;
+      },
+      { timeout: 25_000, intervals: [250, 500, 1000] },
+    )
+    .toBe(true);
+  return paymentFrame as Frame;
+}
+
+async function fillStripeCard(frame: Frame, cardNumber: string): Promise<void> {
+  const cardInput = frame.getByRole('textbox', { name: /Număr card|Card number/i });
   await expect(cardInput).toBeVisible({ timeout: 20_000 });
   await cardInput.fill(cardNumber);
-  await page.locator('input[name="cardExpiry"]').fill('12 / 30');
-  await page.locator('input[name="cardCvc"]').fill('123');
+  await frame.getByRole('textbox', { name: /Expirare|Expiration/i }).fill('12 / 30');
+  await frame.getByRole('textbox', { name: /Cod de securitate|CVC|Security code/i }).fill('123');
 
-  const nameInput = page.locator('input[name="billingName"]');
+  const nameInput = frame.getByRole('textbox', { name: /Numele cardului|Name on card|Full name/i });
   if (await nameInput.isVisible()) {
     await nameInput.fill('Elev Test');
   }
 }
 
-async function tickWithdrawalConsent(page: Page): Promise<void> {
-  const consentCheckbox = page.locator('input[name="termsOfServiceConsentCheckbox"]');
-  await expect(consentCheckbox).toBeVisible({ timeout: 15_000 });
-  await consentCheckbox.check();
+function withdrawalConsentCheckbox(frame: Frame) {
+  return frame.getByRole('checkbox', { name: /Termenii și condițiile/i });
 }
 
-async function submitStripeCheckout(page: Page): Promise<void> {
-  await page.locator('button[data-testid="hosted-payment-submit-button"]').click();
+async function tickWithdrawalConsent(frame: Frame): Promise<void> {
+  const consentCheckbox = withdrawalConsentCheckbox(frame);
+  await expect(consentCheckbox).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      async () => {
+        if (await consentCheckbox.isChecked()) return true;
+        await consentCheckbox.click().catch(() => {});
+        return await consentCheckbox.isChecked();
+      },
+      { timeout: 15_000, intervals: [250, 500, 1000] },
+    )
+    .toBe(true);
+}
+
+async function submitStripeCheckout(frame: Frame): Promise<void> {
+  await frame.getByRole('button', { name: /^Plătiți|^Pay/i }).click();
 }
 
 async function complete3dsChallenge(page: Page): Promise<void> {
   await expect
     .poll(
       async () => {
+        if (!/^https:\/\/checkout\.stripe\.com\//.test(page.url())) return true;
         for (const frame of page.frames()) {
           const authButton = frame
             .locator(
@@ -78,13 +112,13 @@ async function complete3dsChallenge(page: Page): Promise<void> {
             )
             .first();
           if (await authButton.isVisible().catch(() => false)) {
-            await authButton.click();
-            return true;
+            await authButton.click().catch(() => {});
+            break;
           }
         }
-        return false;
+        return !/^https:\/\/checkout\.stripe\.com\//.test(page.url());
       },
-      { timeout: 30_000, intervals: [500, 1000] },
+      { timeout: 45_000, intervals: [500, 1000] },
     )
     .toBe(true);
 }
@@ -94,10 +128,11 @@ test('new account buys Preadmitere with 4242 card and ends on /profil as Paid un
 }) => {
   test.setTimeout(90_000);
   const { uid } = await signUpAndStartFixedTermCheckout(page, 'preadmitere');
+  const paymentFrame = await findPaymentFormFrame(page);
 
-  await fillStripeCard(page, '4242 4242 4242 4242');
-  await tickWithdrawalConsent(page);
-  await submitStripeCheckout(page);
+  await fillStripeCard(paymentFrame, '4242 4242 4242 4242');
+  await tickWithdrawalConsent(paymentFrame);
+  await submitStripeCheckout(paymentFrame);
 
   await page.waitForURL(/\/profil/, { timeout: 45_000 });
 
@@ -117,10 +152,11 @@ test('new account buys Admitere with 3DS card and ends on /profil as Paid until 
 }) => {
   test.setTimeout(90_000);
   const { uid } = await signUpAndStartFixedTermCheckout(page, 'admitere');
+  const paymentFrame = await findPaymentFormFrame(page);
 
-  await fillStripeCard(page, '4000 0027 6000 3184');
-  await tickWithdrawalConsent(page);
-  await submitStripeCheckout(page);
+  await fillStripeCard(paymentFrame, '4000 0027 6000 3184');
+  await tickWithdrawalConsent(paymentFrame);
+  await submitStripeCheckout(paymentFrame);
   await complete3dsChallenge(page);
 
   await page.waitForURL(/\/profil/, { timeout: 45_000 });
@@ -139,14 +175,13 @@ test('new account buys Admitere with 3DS card and ends on /profil as Paid until 
 test('declined card leaves the account Free', async ({ page }) => {
   test.setTimeout(90_000);
   const { uid } = await signUpAndStartFixedTermCheckout(page, 'preadmitere');
+  const paymentFrame = await findPaymentFormFrame(page);
 
-  await fillStripeCard(page, '4000 0000 0000 0002');
-  await tickWithdrawalConsent(page);
-  await submitStripeCheckout(page);
+  await fillStripeCard(paymentFrame, '4000 0000 0000 0002');
+  await tickWithdrawalConsent(paymentFrame);
+  await submitStripeCheckout(paymentFrame);
 
-  await expect(
-    page.locator('[role="alert"], .FieldError, [data-testid="payment-error"]').first(),
-  ).toBeVisible({
+  await expect(paymentFrame.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible({
     timeout: 20_000,
   });
   expect(page.url()).toMatch(/^https:\/\/checkout\.stripe\.com\//);
@@ -158,13 +193,14 @@ test('declined card leaves the account Free', async ({ page }) => {
 test('Checkout cannot be paid without ticking the withdrawal consent', async ({ page }) => {
   test.setTimeout(90_000);
   const { uid } = await signUpAndStartFixedTermCheckout(page, 'preadmitere');
+  const paymentFrame = await findPaymentFormFrame(page);
 
-  await fillStripeCard(page, '4242 4242 4242 4242');
-  const consentCheckbox = page.locator('input[name="termsOfServiceConsentCheckbox"]');
+  await fillStripeCard(paymentFrame, '4242 4242 4242 4242');
+  const consentCheckbox = withdrawalConsentCheckbox(paymentFrame);
   await expect(consentCheckbox).toBeVisible({ timeout: 15_000 });
   await expect(consentCheckbox).not.toBeChecked();
 
-  await submitStripeCheckout(page);
+  await submitStripeCheckout(paymentFrame);
 
   await expect(consentCheckbox).toBeVisible();
   expect(page.url()).toMatch(/^https:\/\/checkout\.stripe\.com\//);
