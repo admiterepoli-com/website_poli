@@ -43,8 +43,8 @@ export type BillingId = 'monthly' | 'preadmitere' | 'admitere';
 export type FixedTermBillingId = Exclude<BillingId, 'monthly'>;
 
 /**
- * Identifier of a paid simulation. It equals the Gumroad product permalink and
- * is what `purchasedSimulations` contains. Note the two historical spellings.
+ * Identifier of a paid simulation, as `purchasedSimulations` contains it. Note
+ * the two historical spellings.
  */
 export type PaidSimulationId = 'simulare_09_05' | 'simulare-21-07';
 
@@ -52,8 +52,6 @@ export type PaidSimulationId = 'simulare_09_05' | 'simulare-21-07';
 export interface UserDoc<Timestamp = unknown> {
   /** Written by the site on first sign-in. */
   email?: string | null;
-  /** Lower-cased email; fallback lookup key for the Gumroad webhook. */
-  emailLower?: string;
   status?: UserStatus;
   /** Name the user sets on the profile page (also stored on the Firebase Auth profile). */
   displayName?: string;
@@ -61,28 +59,16 @@ export interface UserDoc<Timestamp = unknown> {
   selectedBilling?: BillingId;
   createdAt?: Timestamp;
 
-  /** Written by the Gumroad webhook. */
-  gumroadSaleId?: string | null;
-  gumroadProduct?: string | null;
-  /** `null` for one-time fixed-term plans; set for the monthly subscription. */
-  gumroadSubscriptionId?: string | null;
   billing?: BillingId;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   paidAt?: Timestamp;
   /** End of a fixed-term plan or the current subscription period. */
   accessUntil?: Timestamp;
-  /** Set by `expireFixedTermUsers` when it moves an expired fixed-term plan to `free`. */
+  /** Set by `expireFixedTermUsers` when it moves an account to `free` after its `accessUntil`. */
   accessExpiredAt?: Timestamp;
-  /** One-time simulation purchases; values are Gumroad permalinks. */
+  /** One-time simulation purchases; values are the ids of `PAID_SIMULATION_OFFERS`. */
   purchasedSimulations?: string[];
-
-  /** Cancellation and refund bookkeeping (dates are ISO strings as sent by Gumroad). */
-  pendingCancellationAt?: string | null;
-  cancelledByBuyer?: boolean;
-  cancelledDueToPaymentFailures?: boolean;
-  subscriptionEndedAt?: string;
-  subscriptionEndedReason?: string | null;
   refundedAt?: Timestamp;
 }
 

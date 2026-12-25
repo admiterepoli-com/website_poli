@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { escHtml, getBadge, initialsOf, paidPlanOf, paidPlanOfUser } from './format';
+import * as formatModule from './format';
+import { escHtml, getBadge, initialsOf, paidPlanOfUser } from './format';
 
 describe('escHtml', () => {
   it('escapes the five HTML-special characters', () => {
@@ -37,33 +38,15 @@ describe('initialsOf', () => {
   });
 });
 
-describe('paidPlanOf', () => {
-  it('checks preadmitere before admitere', () => {
-    expect(paidPlanOf('student-plus-preadmitere')).toBe('preadmitere');
-    expect(paidPlanOf('student-plus-admitere')).toBe('admitere');
-  });
-  it('recognises the monthly and the old 3-month product, and defaults to monthly', () => {
-    expect(paidPlanOf('student-plus-lunar')).toBe('monthly');
-    expect(paidPlanOf('student-plus')).toBe('legacy-3m');
-    expect(paidPlanOf('')).toBe('monthly');
-  });
-});
-
 describe('paidPlanOfUser', () => {
-  it('reads the plan directly from billing', () => {
+  it('reads the plan directly from billing and defaults to monthly when absent', () => {
     expect(paidPlanOfUser({ billing: 'preadmitere' })).toBe('preadmitere');
     expect(paidPlanOfUser({ billing: 'admitere' })).toBe('admitere');
     expect(paidPlanOfUser({ billing: 'monthly' })).toBe('monthly');
-  });
-
-  it('prefers billing over a legacy gumroadProduct field', () => {
-    expect(paidPlanOfUser({ billing: 'admitere', gumroadProduct: 'student-plus-preadmitere' })).toBe(
-      'admitere',
-    );
-  });
-
-  it('falls back to gumroadProduct when billing is absent, and defaults to monthly', () => {
-    expect(paidPlanOfUser({ gumroadProduct: 'student-plus-preadmitere' })).toBe('preadmitere');
     expect(paidPlanOfUser({})).toBe('monthly');
+  });
+
+  it('no longer exports the legacy product-slug parser', () => {
+    expect('paidPlanOf' in formatModule).toBe(false);
   });
 });

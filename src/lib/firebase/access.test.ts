@@ -136,7 +136,7 @@ describe('hasSimulationAccess', () => {
     });
 
     it('a cancelled subscription keeps access until it is moved to free', () => {
-      const data: UserDoc = { status: 'pending_cancellation', pendingCancellationAt: '2026-01-01T00:00:00Z' };
+      const data: UserDoc = { status: 'pending_cancellation', accessUntil: past };
       expect(hasSimulationAccess(data, SIM)).toBe(true);
     });
 

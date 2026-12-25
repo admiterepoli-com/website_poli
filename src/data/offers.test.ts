@@ -30,9 +30,14 @@ describe('STUDENT_PLUS_OFFERS', () => {
     },
   );
 
-  it('does not carry a Gumroad URL on any Student Plus offer', () => {
+  it('carries only price, oldPrice, discount, and period on each Student Plus offer', () => {
     for (const billing of BILLING_IDS) {
-      expect('gumroadUrl' in STUDENT_PLUS_OFFERS[billing]).toBe(false);
+      expect(Object.keys(STUDENT_PLUS_OFFERS[billing]).sort()).toEqual([
+        'discount',
+        'oldPrice',
+        'period',
+        'price',
+      ]);
     }
   });
 
@@ -47,7 +52,7 @@ describe('STUDENT_PLUS_OFFERS', () => {
   });
 });
 
-describe('removed Gumroad exports', () => {
+describe('removed legacy exports', () => {
   it('no longer exports STUDENT_PLUS_URL or studentPlusCheckoutUrl', () => {
     expect('STUDENT_PLUS_URL' in offersModule).toBe(false);
     expect('studentPlusCheckoutUrl' in offersModule).toBe(false);
@@ -64,7 +69,7 @@ describe('PAID_SIMULATION_OFFERS', () => {
     }
   });
 
-  it.each(offers)('%s has a Stripe lookup key, no Gumroad buyUrl, and stays at price null', (_, offer) => {
+  it.each(offers)('%s has a Stripe lookup key, no buyUrl, and stays at price null', (_, offer) => {
     const record = offer as unknown as Record<string, unknown>;
     expect('buyUrl' in record).toBe(false);
     expect(typeof record['lookupKey']).toBe('string');

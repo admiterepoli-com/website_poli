@@ -148,6 +148,7 @@ describe('handleCreatePortalSession', () => {
       assert.deepEqual(created, {
         customer: customerId,
         return_url: `${SITE_ORIGIN}/profil`,
+        locale: 'ro',
       });
     }
     assert.equal(stripe.createdSessions.length, accounts.length);

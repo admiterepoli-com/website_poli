@@ -43,18 +43,6 @@ export function formatRoDate(date: Date): string {
   return date.toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Which Student Plus plan a paid account has. `legacy-3m` was sold only on Gumroad. */
-export type PaidPlan = BillingId | 'legacy-3m';
-
-export function paidPlanOf(product: string): PaidPlan {
-  // Ordinea contează: „student-plus-preadmitere” conţine şi „admitere”.
-  if (product.includes('preadmitere')) return 'preadmitere';
-  if (product.includes('admitere')) return 'admitere';
-  if (product.includes('lunar')) return 'monthly';
-  if (product.includes('student-plus')) return 'legacy-3m';
-  return 'monthly';
-}
-
-export function paidPlanOfUser(userData: Pick<UserDoc, 'billing' | 'gumroadProduct'>): PaidPlan {
-  return userData.billing ?? paidPlanOf(userData.gumroadProduct ?? '');
+export function paidPlanOfUser(userData: Pick<UserDoc, 'billing'>): BillingId {
+  return userData.billing ?? 'monthly';
 }

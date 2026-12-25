@@ -13,18 +13,17 @@ import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import type { BillingId, UserDoc } from '../../types/firestore';
 import { hasStudentPlus } from '../../lib/firebase/access';
 import { buyStudentPlus } from '../../lib/firebase/student-plus-checkout';
-import { formatRoDate, paidPlanOfUser, type PaidPlan } from './format';
+import { formatRoDate, paidPlanOfUser } from './format';
 
 const { monthly, preadmitere, admitere } = STUDENT_PLUS_OFFERS;
 
-const PAID_PLAN_INFO: Record<PaidPlan, { name: string; price: string }> = {
+const PAID_PLAN_INFO: Record<BillingId, { name: string; price: string }> = {
   monthly: { name: 'Student Plus · Lunar', price: `${monthly.price} RON / lună` },
   preadmitere: {
     name: 'Student Plus · Până la Preadmitere',
     price: `${preadmitere.price} RON · plată unică`,
   },
   admitere: { name: 'Student Plus · Până la Admitere', price: `${admitere.price} RON · plată unică` },
-  'legacy-3m': { name: 'Student Plus · 3 luni', price: 'plată unică' },
 };
 
 /** Student Plus price shown in the comparison for each position of the billing toggle. */
@@ -49,16 +48,10 @@ export function renderCheckoutMessage(message: string): void {
 }
 
 function manageControlHtml(userData: UserDoc<Timestamp>, isSubscription: boolean): string {
-  if (userData.stripeCustomerId) {
-    return `
+  if (!userData.stripeCustomerId) return '';
+  return `
         <button class="profile-btn-secondary" id="btn-open-portal" style="margin-top:0.75rem">${isSubscription ? 'Gestionează abonamentul' : 'Vezi plățile'}</button>
         <p class="profile-feedback error" id="portal-feedback" role="alert"></p>`;
-  }
-  if (isSubscription && userData.gumroadSubscriptionId) {
-    const manageUrl = `https://gumroad.com/subscriptions/${encodeURIComponent(userData.gumroadSubscriptionId)}/manage`;
-    return `<a class="profile-btn-secondary" href="${manageUrl}" target="_blank" rel="noopener noreferrer">Gestionează abonamentul</a>`;
-  }
-  return '';
 }
 
 function bindPortalButton(): void {
@@ -130,15 +123,8 @@ export function renderPlanSection(userData: UserDoc<Timestamp>): void {
   ];
   const plusBenefits = ['Tot ce include Standard', 'Acces la toate resursele premium', 'Suport prioritar'];
 
-  const isStripeSubscription = userData.billing === 'monthly';
-  const isSubscription =
-    isPaid && (isStripeSubscription || (!userData.billing && !!userData.gumroadSubscriptionId));
+  const isSubscription = isPaid && userData.billing === 'monthly';
   const manageControl = manageControlHtml(userData, isSubscription);
-  const subscriptionEndText =
-    accessUntilText ??
-    (userData.pendingCancellationAt
-      ? formatRoDate(new Date(userData.pendingCancellationAt))
-      : 'data din emailul Gumroad');
 
   const cancelSection = isPaid
     ? `
@@ -148,18 +134,13 @@ export function renderPlanSection(userData: UserDoc<Timestamp>): void {
           ? `
         <p class="profile-label">Gestionare abonament</p>
         ${
-          isPendingCancellation
-            ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${subscriptionEndText}</strong>. Accesul rămâne activ până atunci.</p>`
-            : isStripeSubscription && accessUntilText
-              ? `<p class="profile-muted">Abonamentul se reînnoiește automat pe <strong>${accessUntilText}</strong>.</p>`
-              : ''
-        }
-        ${isStripeSubscription || !isPendingCancellation ? manageControl : ''}
-        ${
-          userData.billing
+          !accessUntilText
             ? ''
-            : `<p class="profile-muted" style="margin-top:0.5rem">Pentru refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>`
+            : isPendingCancellation
+              ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${accessUntilText}</strong>. Accesul rămâne activ până atunci.</p>`
+              : `<p class="profile-muted">Abonamentul se reînnoiește automat pe <strong>${accessUntilText}</strong>.</p>`
         }
+        ${manageControl}
       `
           : `
         <p class="profile-label">Plată unică</p>
@@ -169,11 +150,6 @@ export function renderPlanSection(userData: UserDoc<Timestamp>): void {
             : 'Ai acces complet pe perioada planului cumpărat.'
         } Nu se reînnoiește automat.</p>
         ${manageControl}
-        ${
-          userData.billing
-            ? ''
-            : `<p class="profile-muted" style="margin-top:0.5rem">Dacă dorești un refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>`
-        }
       `
       }
     </div>

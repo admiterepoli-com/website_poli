@@ -24,9 +24,8 @@ service cloud.firestore {
       }
 
       function isNewFreeAccount(user) {
-        return user.keys().hasOnly(['email', 'emailLower', 'status', 'selectedPlan', 'selectedBilling', 'createdAt'])
+        return user.keys().hasOnly(['email', 'status', 'selectedPlan', 'selectedBilling', 'createdAt'])
           && isEmail(user.email)
-          && user.emailLower is string
           && user.status == 'free'
           && isPlan(user.selectedPlan)
           && isBillingOption(user.selectedBilling)
@@ -34,9 +33,8 @@ service cloud.firestore {
       }
 
       function changesOnlyOwnFields(user, changedKeys) {
-        return changedKeys.hasOnly(['email', 'emailLower', 'displayName', 'selectedPlan', 'selectedBilling'])
+        return changedKeys.hasOnly(['email', 'displayName', 'selectedPlan', 'selectedBilling'])
           && (!('email' in changedKeys) || isEmail(user.email))
-          && (!('emailLower' in changedKeys) || user.emailLower is string)
           && (!('displayName' in changedKeys) || isDisplayName(user.displayName))
           && (!('selectedPlan' in changedKeys) || isPlan(user.selectedPlan))
           && (!('selectedBilling' in changedKeys) || isBillingOption(user.selectedBilling));

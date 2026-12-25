@@ -12,9 +12,9 @@ Live site: https://admiterepoli.com
   pre-rendered to plain HTML in `dist/`; the browser scripts are small TypeScript modules.
 - **Accounts and data**: Firebase Auth + Firestore (named database `admiterepoli`), used from
   the npm Firebase SDK.
-- **Payments**: Gumroad. A Cloud Function (`functions/`, Node 20, TypeScript) receives the
-  Gumroad webhook and updates the user's status in Firestore; scheduled functions expire
-  trials and fixed-term plans.
+- **Payments**: Stripe Checkout and Customer Portal. Cloud Functions (`functions/`, Node 20,
+  TypeScript) open them and receive the Stripe webhook, which updates the user's status in
+  Firestore; a scheduled function ends access after its last day.
 - **Other services**: Google Analytics 4 (only after cookie consent), Web3Forms (contact form),
   Google Apps Script (simulation results sheet), YouTube (video exercises).
 
@@ -78,7 +78,7 @@ src/
   scripts/           browser scripts of single pages (profile, exercitii-video, countdown, …)
   styles/            the global stylesheet, split into ordered partials (order matters)
 shared/              Firestore document types shared by the site and the Cloud Functions
-functions/           Cloud Functions (Gumroad webhook, scheduled expiries)
+functions/           Cloud Functions (Stripe checkout, portal and webhook, scheduled expiry)
 public/              files served as they are: images/, pdfs/, robots.txt, CNAME, .nojekyll
 scripts/             seo-check, seo-snapshot, visual
 ```
@@ -114,13 +114,12 @@ scripts/             seo-check, seo-snapshot, visual
    header and dropdown ids only; label and price come from `offers.ts`), give its id to
    `access.simulationId` and add it to the archive on `simulari.astro`.
 
-### Change a price, a Gumroad link or a simulation date
+### Change a price or a simulation date
 
 Edit commercial values in `src/data/offers.ts`. A simulation price also changes in the function files
 named above, and the type check fails until they agree:
 
-- `STUDENT_PLUS_OFFERS`: Student Plus prices and Gumroad products (landing page, plan
-  picker, profile page, every "Vezi Student Plus" button).
+- `STUDENT_PLUS_OFFERS`: Student Plus prices (landing page, plan picker, profile page).
 - `PAID_SIMULATION_OFFERS`: for each paid simulation its label, price, Stripe lookup key and start
   time (simulation gate, archive lock and countdown on `/simulari`).
 
@@ -130,8 +129,9 @@ named above, and the type check fails until they agree:
   push to `main` (after the repository's Pages source is set to "GitHub Actions").
   `firebase.json` can also serve `dist/` from Firebase Hosting (`firebase deploy --only hosting`
   runs the build first).
-- **Cloud Functions**: `firebase deploy --only functions`. The webhook needs the
-  `WEBHOOK_TOKEN` environment variable; logs: `firebase functions:log --only gumroadWebhook`.
+- **Cloud Functions**: `firebase deploy --only functions`. They need the
+  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` secrets (`firebase functions:secrets:set`); logs:
+  `firebase functions:log --only stripeWebhook`.
 - **Firestore rules**: `firebase deploy --only firestore:rules` publishes `firestore.rules`.
 
 Changes reach `main` through pull requests; CI must be green.
