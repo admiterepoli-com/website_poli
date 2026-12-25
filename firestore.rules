@@ -1,8 +1,63 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      function isEmail(value) {
+        return value == null || value is string;
+      }
+
+      function isDisplayName(value) {
+        return value is string && value.size() <= 100;
+      }
+
+      function isPlan(value) {
+        return value in ['standard', 'student-plus'];
+      }
+
+      function isBillingOption(value) {
+        return value in ['monthly', 'preadmitere', 'admitere'];
+      }
+
+      function isNewFreeAccount(user) {
+        return user.keys().hasOnly(['email', 'emailLower', 'status', 'selectedPlan', 'selectedBilling', 'createdAt'])
+          && isEmail(user.email)
+          && user.emailLower is string
+          && user.status == 'free'
+          && isPlan(user.selectedPlan)
+          && isBillingOption(user.selectedBilling)
+          && user.createdAt == request.time;
+      }
+
+      function changesOnlyOwnFields(user, changedKeys) {
+        return changedKeys.hasOnly(['email', 'emailLower', 'displayName', 'selectedPlan', 'selectedBilling'])
+          && (!('email' in changedKeys) || isEmail(user.email))
+          && (!('emailLower' in changedKeys) || user.emailLower is string)
+          && (!('displayName' in changedKeys) || isDisplayName(user.displayName))
+          && (!('selectedPlan' in changedKeys) || isPlan(user.selectedPlan))
+          && (!('selectedBilling' in changedKeys) || isBillingOption(user.selectedBilling));
+      }
+
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isNewFreeAccount(request.resource.data);
+      allow update: if isOwner(userId)
+        && changesOnlyOwnFields(request.resource.data, request.resource.data.diff(resource.data).affectedKeys());
+
+      match /simulationResults/{resultId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    match /videos/{docId} {
+      allow read: if request.auth != null && (
+        resource.data.access == 'account' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status in ['paid', 'pending_cancellation']
+      );
+      allow write: if false;
     }
   }
 }
