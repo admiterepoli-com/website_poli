@@ -127,7 +127,7 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
     const isOwned =
       isSold && user !== null && (await readSimulationAccess(user.uid, simId).catch(() => false));
     const purchase = isOwned
-      ? { hint: 'Ai deja acces și intri imediat după start.', button: '' }
+      ? { hint: 'Ești înscris la această simulare. O poți începe de la ora de start.', button: '' }
       : { hint: 'Cumpără acum accesul pentru a intra imediat după start.', button: mainBuyButton };
     showGate(`
       <div class="exam-gate-inner">
