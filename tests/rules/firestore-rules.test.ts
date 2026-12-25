@@ -215,19 +215,14 @@ describe('users/{uid} — create', () => {
     },
   );
 
-  it('denies creating a document without status', async () => {
-    const db = testEnv.authenticatedContext(ALICE_UID).firestore();
-    const doc = validNewUser();
-    delete doc['status'];
-    await assertFails(db.doc(`users/${ALICE_UID}`).set(doc));
-  });
-
-  it('denies creating a document without createdAt', async () => {
-    const db = testEnv.authenticatedContext(ALICE_UID).firestore();
-    const doc = validNewUser();
-    delete doc['createdAt'];
-    await assertFails(db.doc(`users/${ALICE_UID}`).set(doc));
-  });
+  it.each(['email', 'emailLower', 'status', 'selectedPlan', 'selectedBilling', 'createdAt'] as const)(
+    'denies creating a document without %s',
+    async (field) => {
+      const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+      const doc = Object.fromEntries(Object.entries(validNewUser()).filter(([key]) => key !== field));
+      await assertFails(db.doc(`users/${ALICE_UID}`).set(doc));
+    },
+  );
 
   it('denies creating a document with a forged createdAt timestamp', async () => {
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
@@ -283,9 +278,28 @@ describe('users/{uid} — update', () => {
     await assertSucceeds(db.doc(`users/${ALICE_UID}`).update({ displayName: 'Ion Popescu' }));
   });
 
-  it('allows the owner to set displayName to 100 characters', async () => {
+  it('allows the owner to set displayName to 100 characters, including multi-byte diacritics', async () => {
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
     await assertSucceeds(db.doc(`users/${ALICE_UID}`).update({ displayName: 'a'.repeat(100) }));
+    await assertSucceeds(db.doc(`users/${ALICE_UID}`).update({ displayName: 'ă'.repeat(100) }));
+  });
+
+  it('allows a no-op merge update with unchanged plan and billing', async () => {
+    const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+    await assertSucceeds(
+      db
+        .doc(`users/${ALICE_UID}`)
+        .set({ selectedPlan: 'standard', selectedBilling: 'monthly' }, { merge: true }),
+    );
+  });
+
+  it('allows a legacy Paid account missing newer client fields to update displayName', async () => {
+    await seedDoc(`users/${BOB_UID}`, {
+      email: 'legacy@example.com',
+      status: 'paid',
+    });
+    const db = testEnv.authenticatedContext(BOB_UID).firestore();
+    await assertSucceeds(db.doc(`users/${BOB_UID}`).update({ displayName: 'Legacy User' }));
   });
 
   it('allows the owner to update selectedPlan and selectedBilling via merge as plans.ts does', async () => {
@@ -341,6 +355,7 @@ describe('users/{uid} — update', () => {
 
   it.each([
     ['displayName over 100 characters', { displayName: 'a'.repeat(101) }],
+    ['displayName over 100 multi-byte characters', { displayName: 'ă'.repeat(101) }],
     ['non-string displayName', { displayName: 123 }],
     ['null displayName', { displayName: null }],
     ['invalid selectedPlan', { selectedPlan: 'pro' }],
@@ -394,6 +409,21 @@ describe('users/{uid} — update', () => {
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
     await assertFails(db.doc(`users/${ALICE_UID}`).update({ [key]: FieldValue.delete() }));
   });
+
+  it('denies a full-document set overwrite on a Paid account that drops server fields', async () => {
+    await seedDoc(`users/${ALICE_UID}`, paidUserSeed());
+    const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+    await assertFails(db.doc(`users/${ALICE_UID}`).set(validNewUser()));
+  });
+
+  it.each(['email', 'emailLower', 'displayName', 'selectedPlan', 'selectedBilling'] as const)(
+    'denies deleting allowed field %s',
+    async (key) => {
+      await seedDoc(`users/${ALICE_UID}`, paidUserSeed());
+      const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+      await assertFails(db.doc(`users/${ALICE_UID}`).update({ [key]: FieldValue.delete() }));
+    },
+  );
 });
 
 describe('users/{uid} — delete', () => {
@@ -482,6 +512,15 @@ describe('users/{uid}/simulationResults/{id} — write', () => {
       db.doc(`users/${ALICE_UID}/simulationResults/simulare-2026-03-21`).set(sampleResult, { merge: true }),
     );
   });
+
+  it('denies reads and writes on nested subcollections under simulationResults', async () => {
+    await seedDoc(`users/${ALICE_UID}/simulationResults/simulare-2026-03-21/extra/doc1`, { x: 1 });
+    const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+    await assertFails(db.doc(`users/${ALICE_UID}/simulationResults/simulare-2026-03-21/extra/doc1`).get());
+    await assertFails(
+      db.doc(`users/${ALICE_UID}/simulationResults/simulare-2026-03-21/extra/doc2`).set({ x: 2 }),
+    );
+  });
 });
 
 describe('videos/{id} — read', () => {
@@ -516,6 +555,22 @@ describe('videos/{id} — read', () => {
     await assertFails(db.doc('videos/free-video').get());
     await assertFails(db.doc('videos/plus-video').get());
   });
+
+  it('allows a signed-in user without a user doc to read account videos but denies plus videos', async () => {
+    const db = testEnv.authenticatedContext('no-doc-user').firestore();
+    await assertSucceeds(db.doc('videos/free-video').get());
+    await assertFails(db.doc('videos/plus-video').get());
+  });
+
+  it.each(['trial', 'trial_pending'] as const)(
+    'denies a user with legacy status %s from reading plus videos',
+    async (status) => {
+      await seedDoc(`users/legacy-${status}`, { status });
+      const db = testEnv.authenticatedContext(`legacy-${status}`).firestore();
+      await assertSucceeds(db.doc('videos/free-video').get());
+      await assertFails(db.doc('videos/plus-video').get());
+    },
+  );
 });
 
 describe('videos/{id} — write', () => {
