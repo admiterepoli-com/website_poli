@@ -1,7 +1,7 @@
 /**
  * THE single source of every commercial value a person edits by hand (#144): Student Plus prices
- * and Gumroad products, and for each paid simulation its price, Stripe lookup key and start time.
- * Change a price, URL or date here. A simulation price also changes in `shared/checkout.d.ts` and
+ * and lookup keys, and for each paid simulation its price, Stripe lookup key and start time.
+ * Change a price or date here. A simulation price also changes in `shared/checkout.d.ts` and
  * `functions/src/paid-simulations.ts`; the type check fails until they agree.
  *
  * Read by the plan picker (`lib/firebase/modal`, `lib/firebase/plans`), the landing pricing
@@ -18,7 +18,7 @@ import type { BillingId, PaidSimulationId } from '../types/firestore';
 /** The billing options, in the order of the plan picker toggle and of its `data-<billing>` attributes. */
 export const BILLING_IDS = ['monthly', 'preadmitere', 'admitere'] as const satisfies readonly BillingId[];
 
-/** What Student Plus costs for one billing option, and where it is bought. */
+/** What Student Plus costs for one billing option. */
 export interface StudentPlusOffer {
   /** Price in RON, VAT included. */
   price: number;
@@ -28,12 +28,10 @@ export interface StudentPlusOffer {
   discount: string | null;
   /** Text after the price. */
   period: string;
-  /** Gumroad product page. */
-  gumroadUrl: string;
 }
 
 /**
- * Single source for the Student Plus prices and Gumroad products ("plans for year 2026").
+ * Single source for the Student Plus prices ("plans for year 2026").
  * The plan picker markup in `lib/firebase/modal` is rendered from these values.
  */
 export const STUDENT_PLUS_OFFERS = {
@@ -42,21 +40,18 @@ export const STUDENT_PLUS_OFFERS = {
     oldPrice: null,
     discount: null,
     period: '/lună',
-    gumroadUrl: 'https://admiterepoli.gumroad.com/l/student-plus-lunar',
   },
   preadmitere: {
     price: 345,
     oldPrice: 460,
     discount: '-25%',
     period: 'până la Preadmitere',
-    gumroadUrl: 'https://admiterepoli.gumroad.com/l/student-plus-preadmitere',
   },
   admitere: {
     price: 480,
     oldPrice: 736,
     discount: '-35%',
     period: 'până la Admitere',
-    gumroadUrl: 'https://admiterepoli.gumroad.com/l/student-plus-admitere',
   },
 } as const satisfies Record<BillingId, StudentPlusOffer>;
 
@@ -69,9 +64,6 @@ export const STUDENT_PLUS_LOOKUP_KEYS = {
 
 /** The Standard plan is free for every billing option. */
 export const STANDARD_PLAN_PRICE = 0;
-
-/** Gumroad page linked by every "Vezi Student Plus" / "Upgrade acum" button: the monthly plan. */
-export const STUDENT_PLUS_URL: string = STUDENT_PLUS_OFFERS.monthly.gumroadUrl;
 
 /** Commercial data of one paid simulation. Instants are ISO strings with the Bucharest offset. */
 export interface PaidSimulationOffer {
@@ -108,12 +100,3 @@ export const PAID_SIMULATION_OFFERS = {
     startsAtLabel: '21 Iulie 2026, ora 17:00',
   },
 } as const satisfies Record<PaidSimulationId, PaidSimulationOffer> & Pick<SimulationSales, PaidSimulationId>;
-
-/**
- * Gumroad checkout link for Student Plus, prefilled with the account email and returning to the
- * profile page. `returnUrl` is passed unencoded.
- */
-export function studentPlusCheckoutUrl(billing: BillingId, email: string | null, returnUrl: string): string {
-  // `String(null)` keeps the legacy output for an account without an email.
-  return `${STUDENT_PLUS_OFFERS[billing].gumroadUrl}?wanted=true&email=${encodeURIComponent(String(email))}&redirect_url=${encodeURIComponent(returnUrl)}`;
-}
