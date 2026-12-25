@@ -1,26 +1,35 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type Server } from 'node:net';
 import { homedir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
 
-import firebaseJson from '../firebase.json' with { type: 'json' };
+import {
+  BENCH_HOST,
+  BENCH_PORT_OFFSETS,
+  BENCH_PROJECT_ID,
+  BENCH_STATE_PATH,
+  benchFirebaseConfig,
+  benchPorts,
+  benchSiteUrl,
+  benchWebhookUrl,
+  readRunningBench,
+  requestedPortOffset,
+  type BenchPorts,
+  type BenchState,
+} from './bench-ports.ts';
 import { assertTestStripeKey } from './stripe-setup.ts';
 
-const PROJECT_ID = 'demo-admiterepoli';
-const HOST = '127.0.0.1';
-const SITE_PORT = 4321;
 const SITE_DIR = '.astro/bench';
 const SECRETS_PATH = resolve('functions/.secret.local');
+const FUNCTIONS_ENV_PATH = resolve('functions/.env.local');
+const FIREBASE_CONFIG_PATH = resolve('firebase.bench.json');
 const START_TIMEOUT_MS = 180_000;
 const STOP_TIMEOUT_MS = 20_000;
-
-const { auth, firestore, functions } = firebaseJson.emulators;
-const PORTS = [auth.port, firestore.port, functions.port, SITE_PORT];
-const WEBHOOK_URL = `http://${HOST}:${functions.port}/${PROJECT_ID}/us-central1/stripeWebhook`;
 
 const env: NodeJS.ProcessEnv = {
   ...process.env,
@@ -66,6 +75,7 @@ async function stopAll(exitCode: number): Promise<void> {
   const deadline = Date.now() + STOP_TIMEOUT_MS;
   while ([...serviceGroups].some(isGroupRunning) && Date.now() < deadline) await sleep(100);
   for (const groupId of serviceGroups) signalGroup(groupId, 'SIGKILL');
+  if (readRunningBench()?.pid === process.pid) rmSync(BENCH_STATE_PATH);
   process.exit(exitCode);
 }
 
@@ -102,7 +112,7 @@ function startService(
 
 function isPortOpen(port: number): Promise<boolean> {
   return new Promise((done) => {
-    const socket = connect(port, HOST);
+    const socket = connect(port, BENCH_HOST);
     socket.once('connect', () => {
       socket.destroy();
       done(true);
@@ -111,10 +121,58 @@ function isPortOpen(port: number): Promise<boolean> {
   });
 }
 
-async function requireFreePorts(): Promise<void> {
-  for (const port of PORTS) {
-    if (await isPortOpen(port)) throw new Error(`port ${port} is in use; is another bench running?`);
+function holdPort(port: number): Promise<Server | null> {
+  return new Promise((done, fail) => {
+    const server = createServer((socket) => socket.destroy());
+    server.once('error', (error) => {
+      if ('code' in error && error.code === 'EADDRINUSE') done(null);
+      else fail(error);
+    });
+    server.listen(port, BENCH_HOST, () => done(server));
+  });
+}
+
+async function claimPorts(offset: number): Promise<BenchPorts | null> {
+  const ports = benchPorts(offset);
+  const lock = await holdPort(ports.lock);
+  if (!lock) return null;
+  for (const port of Object.values(ports)) {
+    if (port !== ports.lock && (await isPortOpen(port))) {
+      lock.close();
+      return null;
+    }
   }
+  return ports;
+}
+
+async function claimPortSet(): Promise<{ offset: number; ports: BenchPorts }> {
+  const requested = requestedPortOffset(process.env);
+  for (const offset of requested === undefined ? BENCH_PORT_OFFSETS : [requested]) {
+    const ports = await claimPorts(offset);
+    if (ports) return { offset, ports };
+  }
+  throw new Error(
+    requested === undefined
+      ? 'every port set is in use'
+      : `a port of BENCH_PORT_OFFSET=${requested} is in use; unset it to get the next free port set`,
+  );
+}
+
+function requireNoOtherBenchHere(): void {
+  const state = readRunningBench();
+  if (state) {
+    throw new Error(
+      `this worktree already runs a bench (process ${state.pid}, offset ${state.offset}); use another worktree`,
+    );
+  }
+}
+
+function writeBenchFiles(offset: number, ports: BenchPorts): void {
+  const state: BenchState = { pid: process.pid, offset };
+  mkdirSync(dirname(BENCH_STATE_PATH), { recursive: true });
+  writeFileSync(BENCH_STATE_PATH, JSON.stringify(state));
+  writeFileSync(FIREBASE_CONFIG_PATH, JSON.stringify(benchFirebaseConfig(ports), null, 2));
+  writeFileSync(FUNCTIONS_ENV_PATH, `SITE_ORIGIN=${benchSiteUrl(ports)}\nBENCH_ID=${randomUUID()}\n`);
 }
 
 function readStripeKey(): string {
@@ -131,7 +189,11 @@ function writeWebhookSecret(secret: string): void {
 
 async function main(): Promise<void> {
   const stripeEnv = { STRIPE_API_KEY: readStripeKey() };
-  await requireFreePorts();
+  requireNoOtherBenchHere();
+  const { offset, ports } = await claimPortSet();
+  const siteUrl = benchSiteUrl(ports);
+  console.log(`bench: port offset ${offset}, site ${siteUrl}, ports ${JSON.stringify(ports)}`);
+  writeBenchFiles(offset, ports);
 
   const webhookSecret = execFileSync('stripe', ['listen', '--print-secret'], {
     env: { ...env, ...stripeEnv },
@@ -143,20 +205,33 @@ async function main(): Promise<void> {
   execFileSync(
     'astro',
     ['build', '--config', 'astro.bench.config.ts', '--mode', 'bench', '--outDir', SITE_DIR],
-    { env, stdio: 'inherit' },
+    { env: { ...env, BENCH_PORT_OFFSET: String(offset) }, stdio: 'inherit' },
   );
 
   const started = Promise.all([
     startService(
       'firebase',
-      ['emulators:start', '--project', PROJECT_ID, '--only', 'auth,firestore,functions'],
+      [
+        'emulators:start',
+        '--config',
+        FIREBASE_CONFIG_PATH,
+        '--project',
+        BENCH_PROJECT_ID,
+        '--only',
+        'auth,firestore,functions',
+      ],
       'All emulators ready',
     ),
-    startService('stripe', ['listen', '--all-snapshot', '--forward-to', WEBHOOK_URL], 'Ready!', stripeEnv),
+    startService(
+      'stripe',
+      ['listen', '--all-snapshot', '--forward-to', benchWebhookUrl(ports)],
+      'Ready!',
+      stripeEnv,
+    ),
     startService(
       'astro',
-      ['preview', '--outDir', SITE_DIR, '--host', HOST, '--port', String(SITE_PORT), '--ignore-lock'],
-      `${HOST}:${SITE_PORT}`,
+      ['preview', '--outDir', SITE_DIR, '--host', BENCH_HOST, '--port', String(ports.site), '--ignore-lock'],
+      `${BENCH_HOST}:${ports.site}`,
     ),
   ]);
   const timeout = sleep(START_TIMEOUT_MS, undefined, { ref: false }).then(() => {
@@ -164,7 +239,7 @@ async function main(): Promise<void> {
   });
   await Promise.race([started, timeout]);
   trackDescendantGroups();
-  console.log(`\nbench: ready at http://${HOST}:${SITE_PORT} (Ctrl+C stops everything)`);
+  console.log(`\nbench: ready at ${siteUrl} (Ctrl+C stops everything)`);
 }
 
 process.on('SIGINT', () => void stopAll(0));

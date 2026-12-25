@@ -3,6 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { BENCH_PORT_OFFSETS, benchPorts } from './bench-ports.ts';
+
 const ROOT = resolve('.');
 
 interface PackageJson {
@@ -48,6 +50,12 @@ describe('test bench configuration', () => {
     expect(firebase.emulators?.functions?.port).toBeTypeOf('number');
   });
 
+  it('keeps the files a bench generates for its own ports ignored by git', () => {
+    const generated = ['firebase.bench.json', 'functions/.env.local', '.astro/bench.json'];
+    const ignored = spawnSync('git', ['check-ignore', ...generated], { cwd: ROOT, encoding: 'utf8' });
+    expect(ignored.stdout.trim().split('\n')).toEqual(generated);
+  });
+
   it('keeps functions/.secret.local ignored by git', () => {
     const gitignore = readFileSync(join(ROOT, '.gitignore'), 'utf8');
     const lines = gitignore.split(/\r?\n/).map((l) => l.trim());
@@ -74,12 +82,11 @@ describe('production build emulator isolation', () => {
 
     const forbidden = [
       'demo-admiterepoli',
-      '127.0.0.1:9099',
-      'localhost:9099',
-      '127.0.0.1:8080',
-      'localhost:8080',
-      '127.0.0.1:5001',
-      'localhost:5001',
+      '__BENCH_EMULATORS__',
+      ...BENCH_PORT_OFFSETS.flatMap((offset) => Object.values(benchPorts(offset))).flatMap((port) => [
+        `127.0.0.1:${port}`,
+        `localhost:${port}`,
+      ]),
     ];
 
     let sawRealProject = false;

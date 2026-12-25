@@ -3,7 +3,7 @@ import { connectAuthEmulator, type Auth } from 'firebase/auth';
 import { connectFirestoreEmulator, type Firestore } from 'firebase/firestore';
 import { connectFunctionsEmulator, type Functions } from 'firebase/functions';
 
-import { emulators } from '../../../firebase.json';
+declare const __BENCH_EMULATORS__: { host: string; auth: number; firestore: number; functions: number };
 
 export const benchFirebaseConfig: FirebaseOptions = {
   apiKey: 'demo-api-key',
@@ -11,12 +11,11 @@ export const benchFirebaseConfig: FirebaseOptions = {
 };
 
 export function connectToEmulators(auth: Auth, db: Firestore): void {
-  connectAuthEmulator(auth, `http://${emulators.auth.host}:${emulators.auth.port}`, {
-    disableWarnings: true,
-  });
-  connectFirestoreEmulator(db, emulators.firestore.host, emulators.firestore.port);
+  const { host, auth: authPort, firestore: firestorePort } = __BENCH_EMULATORS__;
+  connectAuthEmulator(auth, `http://${host}:${authPort}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, firestorePort);
 }
 
 export function connectFunctionsToEmulator(functions: Functions): void {
-  connectFunctionsEmulator(functions, emulators.functions.host, emulators.functions.port);
+  connectFunctionsEmulator(functions, __BENCH_EMULATORS__.host, __BENCH_EMULATORS__.functions);
 }

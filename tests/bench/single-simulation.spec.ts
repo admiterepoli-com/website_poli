@@ -1,5 +1,6 @@
 import type { Frame, Page } from '@playwright/test';
 
+import { benchSiteUrl, runningBenchPorts } from '../../scripts/bench-ports';
 import {
   BENCH_PROJECT_ID,
   expect,
@@ -154,7 +155,7 @@ test('Free account buys the test simulation with 4242, returns, and the simulati
   await tickWithdrawalConsent(paymentFrame);
   await paymentFrame.getByRole('button', { name: /^Plătiți|^Pay/i }).click();
 
-  await page.waitForURL(/^http:\/\/127\.0\.0\.1:4321\//, { timeout: 45_000 });
+  await page.waitForURL(`${benchSiteUrl(runningBenchPorts())}/**`, { timeout: 45_000 });
 
   let purchased: string[] = [];
   await expect

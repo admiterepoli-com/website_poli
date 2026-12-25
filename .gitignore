@@ -25,6 +25,10 @@ dist/
 .visual/
 .playwright-cli/
 
+# Written by `npm run bench` for its own ports
+firebase.bench.json
+functions/.env.local
+
 # Function secrets for the Firebase emulator (Stripe test key, copied by ./setup)
 .secret.local
 

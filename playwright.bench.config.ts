@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const BENCH_URL = process.env['BENCH_URL'] ?? 'http://127.0.0.1:4321';
+import { benchSiteUrl, runningBenchPorts } from './scripts/bench-ports';
 
 export default defineConfig({
   testDir: 'tests/bench',
@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: 'list',
   timeout: 60_000,
   use: {
-    baseURL: BENCH_URL,
+    baseURL: benchSiteUrl(runningBenchPorts()),
     locale: 'ro-RO',
     timezoneId: 'Europe/Bucharest',
     trace: 'retain-on-failure',
