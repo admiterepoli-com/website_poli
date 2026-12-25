@@ -25,7 +25,7 @@ export const expireFixedTermUsers = onSchedule(
     const now = Timestamp.now();
     const snap = await db.collection('users').where('accessUntil', '<=', now).get();
 
-    const expired = snap.docs.filter((d) => d.get('status') === 'paid');
+    const expired = snap.docs.filter((d) => d.get('status') === 'paid' && d.get('billing') !== 'monthly');
     if (expired.length === 0) {
       console.log('[expireFixedTermUsers] Niciun plan fix de expirat.');
       return;
