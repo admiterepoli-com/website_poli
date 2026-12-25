@@ -12,6 +12,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import type { UserDoc } from '../../types/firestore';
 import { hasSimulationAccess } from './access';
 import { db } from './app';
+import { waitForCheckoutCompletion } from './checkout-wait';
 import { STUDENT_PLUS_URL } from '../../data/offers';
 import { errorInfo } from './errors';
 import {
@@ -21,7 +22,6 @@ import {
   takeCheckoutReturn,
 } from './simulation-checkout';
 import { watchUserDoc } from './user-doc';
-import { waitForCheckoutCompletion } from '../../scripts/profile/checkout-wait';
 
 /* Deblocare automată la ora de start, fără refresh manual. Un singur timer activ
    pe pagină — applyExamGate poate fi re-apelat la fiecare schimbare de stare auth.

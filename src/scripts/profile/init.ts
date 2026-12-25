@@ -7,9 +7,9 @@ import { doc, getDoc, type Timestamp } from 'firebase/firestore';
 
 import type { UserDoc } from '../../types/firestore';
 import { auth, db } from '../../lib/firebase/app';
+import { waitForCheckoutCompletion } from '../../lib/firebase/checkout-wait';
 import { watchUserDoc } from '../../lib/firebase/user-doc';
 import { renderAccountSection } from './account';
-import { waitForCheckoutCompletion } from './checkout-wait';
 import { renderCheckoutMessage, renderPlanSection } from './plan';
 import { renderResultsSection } from './results';
 

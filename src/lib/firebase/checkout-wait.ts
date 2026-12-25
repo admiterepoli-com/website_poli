@@ -1,4 +1,4 @@
-import { hasStudentPlus } from '../../lib/firebase/access';
+import { hasStudentPlus } from './access';
 import type { UserDoc } from '../../types/firestore';
 
 export const CHECKOUT_WAIT_TIMEOUT_MS = 20_000;
