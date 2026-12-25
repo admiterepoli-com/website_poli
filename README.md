@@ -129,5 +129,6 @@ Every commercial value lives in one file, `src/data/offers.ts`, and nowhere else
   runs the build first).
 - **Cloud Functions**: `firebase deploy --only functions`. The webhook needs the
   `WEBHOOK_TOKEN` environment variable; logs: `firebase functions:log --only gumroadWebhook`.
+- **Firestore rules**: `firebase deploy --only firestore:rules` publishes `firestore.rules`.
 
 Changes reach `main` through pull requests; CI must be green.

@@ -9,4 +9,5 @@ check_node .
 step "seo: parity with seo-baseline.json (.)" npm run --silent seo:check
 check_node functions
 check_secrets
+step "firestore: rules (.)" npm run --silent test:rules
 echo; echo "./check is green"
