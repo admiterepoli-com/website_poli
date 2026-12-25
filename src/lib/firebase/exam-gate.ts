@@ -92,9 +92,8 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
     gate.style.display = '';
     content.style.display = 'none';
     if (simId) bindSimulationBuyButton(gate, simId, user !== null);
-    gate.querySelectorAll<HTMLButtonElement>('[data-buy-student-plus]').forEach((button) => {
-      button.addEventListener('click', () => void buyStudentPlus(button, 'monthly'));
-    });
+    const studentPlusBtn = gate.querySelector<HTMLButtonElement>('[data-buy-student-plus]');
+    studentPlusBtn?.addEventListener('click', () => void buyStudentPlus(studentPlusBtn, 'monthly'));
   }
 
   function showPaymentStatus(title: string, message: string): void {
