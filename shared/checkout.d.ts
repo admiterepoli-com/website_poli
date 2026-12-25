@@ -7,7 +7,6 @@ export interface StudentPlusLookupKeys {
   admitere: 'student_plus_admitere';
 }
 
-/** The simulation sold only on the test bench. */
 export type TestSimulationId = 'simulation_test';
 
 export type SimulationId = PaidSimulationId | TestSimulationId;

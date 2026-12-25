@@ -102,23 +102,26 @@ scripts/             seo-check, seo-snapshot, visual
    `2026-07-21.ts` for a paid simulation with the Informatică / Fizică choice, or
    `2026-03-21.ts` for a free one. `_schema.ts` documents and validates every field (a broken
    file fails the build). For a paid simulation, first add its entry to `PAID_SIMULATION_OFFERS`
-   in `src/data/offers.ts` (label, Gumroad page, price, start, end of sale; add the permalink to
-   `PaidSimulationId` too), then read `startsAt` / `startsAtLabel` / `access` from that entry as
-   `2026-07-21.ts` does: the gate opens at that moment and has no default. Never write a price,
-   link or date anywhere else.
+   in `src/data/offers.ts` (label, price, Stripe lookup key, start) and its id to
+   `PaidSimulationId`; add the price, lookup key and page to `SimulationSales` in
+   `shared/checkout.d.ts` and `PAID_SIMULATIONS` in `functions/src/paid-simulations.ts`. If it has
+   a price, also add it to the catalog in `scripts/stripe-setup.ts` and run `npm run stripe:setup`.
+   Then read `startsAt` / `startsAtLabel` / `access` from the offer as `2026-07-21.ts` does: the
+   gate opens at that moment and has no default. Never write a price or date in the page itself.
 2. Add `src/pages/simulare-<YYYY-MM-DD>.astro` on `ExamLayout`; copy the page of the simulation
    you started from.
 3. For a paid simulation, list it in `PAID_SIMULATIONS` (`src/lib/firebase/simulari-lock.ts`,
-   header and dropdown ids only; label and link come from `offers.ts`) and give its Gumroad permalink to `access.simulationId`; add it to the archive on
-   `simulari.astro`.
+   header and dropdown ids only; label and price come from `offers.ts`), give its id to
+   `access.simulationId` and add it to the archive on `simulari.astro`.
 
 ### Change a price, a Gumroad link or a simulation date
 
-Every commercial value lives in one file, `src/data/offers.ts`, and nowhere else:
+Edit commercial values in `src/data/offers.ts`. A simulation price also changes in the function files
+named above, and the type check fails until they agree:
 
 - `STUDENT_PLUS_OFFERS`: Student Plus prices and Gumroad products (landing page, plan
   picker, profile page, every "Vezi Student Plus" button).
-- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, Gumroad page, price and start
+- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, price, Stripe lookup key and start
   time (simulation gate, archive lock and countdown on `/simulari`).
 
 ## Deployment

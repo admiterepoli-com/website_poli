@@ -368,7 +368,11 @@ export default defineSimulation({
   // the day). Legacy had two disagreeing fallbacks (10:10 in main.js, 9:50 in firebase-auth.js).
   startsAt: PAID_SIMULATION_OFFERS.simulare_09_05.startsAt,
   startsAtLabel: PAID_SIMULATION_OFFERS.simulare_09_05.startsAtLabel,
-  access: { kind: 'paid', simulationId: 'simulare_09_05' },
+  access: {
+    kind: 'paid',
+    simulationId: 'simulare_09_05',
+    price: PAID_SIMULATION_OFFERS.simulare_09_05.price,
+  },
   trackSelection: true,
   tracks: [
     {
