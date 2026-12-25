@@ -1,7 +1,4 @@
-// Scheduled jobs that downgrade users to "free".
-//
-// Ported from the legacy functions/index.js. The schedules, the queries, the
-// Firestore writes and the log lines are the same as before; only the types are new.
+// Scheduled job that moves accounts to "free" after their access end.
 import { FieldValue, Timestamp, type UpdateData } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
@@ -35,44 +32,38 @@ export interface ExpiryFirestore {
   batch(): ExpiryWriteBatch;
 }
 
-export async function runExpireUsers(db: ExpiryFirestore, now: Timestamp = Timestamp.now()): Promise<number> {
-  void db;
-  void now;
-  throw new Error('not implemented');
-}
-
 /** Firestore batches accept at most 500 operations. */
 const BATCH_LIMIT = 500;
 
-// Expirare planuri fixe (preadmitere / admitere): zilnic la 00:10 ora României,
-// retrogradează la "free" userii plătiţi al căror accessUntil a trecut.
-// Interogare doar pe accessUntil (index single-field automat), filtrare status în cod,
-// ca să nu fie nevoie de index compus.
+function hasStudentPlus(user: ExpiryUserDocSnapshot): boolean {
+  const status = user.get('status');
+  return status === 'paid' || status === 'pending_cancellation';
+}
+
+/** Stripe ends these accounts itself, with `customer.subscription.deleted`. */
+function isStripeSubscription(user: ExpiryUserDocSnapshot): boolean {
+  return user.get('billing') === 'monthly' && Boolean(user.get('stripeSubscriptionId'));
+}
+
+export async function runExpireUsers(db: ExpiryFirestore, now: Timestamp = Timestamp.now()): Promise<number> {
+  // Filtering in code keeps the query on one field, so it needs no composite index.
+  const { docs } = await db.collection('users').where('accessUntil', '<=', now).get();
+  const expired = docs.filter((user) => hasStudentPlus(user) && !isStripeSubscription(user));
+
+  for (let i = 0; i < expired.length; i += BATCH_LIMIT) {
+    const batch = db.batch();
+    for (const user of expired.slice(i, i + BATCH_LIMIT)) {
+      batch.update(user.ref, { status: 'free', accessExpiredAt: FieldValue.serverTimestamp() });
+    }
+    await batch.commit();
+  }
+  return expired.length;
+}
+
 export const expireFixedTermUsers = onSchedule(
   { schedule: '10 0 * * *', timeZone: 'Europe/Bucharest' },
   async () => {
-    const db = siteFirestore();
-    const now = Timestamp.now();
-    const snap = await db.collection('users').where('accessUntil', '<=', now).get();
-
-    const expired = snap.docs.filter((d) => d.get('status') === 'paid' && d.get('billing') !== 'monthly');
-    if (expired.length === 0) {
-      console.log('[expireFixedTermUsers] Niciun plan fix de expirat.');
-      return;
-    }
-
-    // Batch-urile Firestore au limită de 500 de operaţii.
-    for (let i = 0; i < expired.length; i += BATCH_LIMIT) {
-      const batch = db.batch();
-      expired.slice(i, i + BATCH_LIMIT).forEach((d) => {
-        const update: UserUpdate = {
-          status: 'free',
-          accessExpiredAt: FieldValue.serverTimestamp(),
-        };
-        batch.update(d.ref, update);
-      });
-      await batch.commit();
-    }
-    console.log(`[expireFixedTermUsers] ${expired.length} useri retrogradaţi la free`);
+    const expiredCount = await runExpireUsers(siteFirestore());
+    console.log(`[expireFixedTermUsers] ${expiredCount} useri retrogradaţi la free`);
   },
 );
