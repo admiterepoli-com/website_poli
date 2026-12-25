@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { STUDENT_PLUS_OFFERS } from '../src/data/offers.ts';
 import {
+  assertLiveStripeKey,
   assertTestStripeKey,
+  LIVE_CATALOG,
   planStripeSetup,
   type ExistingPortalConfig,
   type ExistingPrice,
@@ -32,6 +34,19 @@ const ALL_LOOKUP_KEYS: readonly StripeLookupKey[] = [
   'student_plus_admitere',
   'simulation_test',
 ];
+
+const LIVE_LOOKUP_KEYS: readonly StripeLookupKey[] = [
+  'student_plus_monthly',
+  'student_plus_preadmitere',
+  'student_plus_admitere',
+];
+
+const EXPECTED_PRODUCT_NAMES: Record<StripeLookupKey, string> = {
+  student_plus_monthly: 'Student Plus Lunar',
+  student_plus_preadmitere: 'Student Plus Preadmitere',
+  student_plus_admitere: 'Student Plus Admitere',
+  simulation_test: 'Simulare de test',
+};
 
 function emptyState(): ExistingStripeState {
   return { products: [], prices: [], portalConfig: null };
@@ -130,13 +145,27 @@ describe('assertTestStripeKey', () => {
   });
 });
 
+describe('assertLiveStripeKey', () => {
+  it.each(['sk_live_51abc123', 'rk_live_51abc123'])('accepts live key %s', (key) => {
+    expect(assertLiveStripeKey(key)).toBe(key);
+  });
+
+  it.each(['sk_test_51abc123', 'rk_test_51abc123'])('rejects test key %s', (key) => {
+    expect(() => assertLiveStripeKey(key)).toThrow(/live/i);
+  });
+
+  it.each([undefined, '', '   ', 'pk_live_123', 'not_a_key'])('rejects missing or invalid key %s', (key) => {
+    expect(() => assertLiveStripeKey(key)).toThrow(/live|key|stripe/i);
+  });
+});
+
 describe('stripe-setup CLI live-key guard', () => {
   it.each([
     ['sk_live_fake_key_for_test', []],
     ['rk_live_fake_key_for_test', []],
     ['sk_live_fake_key_for_test', ['--check']],
     ['rk_live_fake_key_for_test', ['--check']],
-  ])('exits non-zero without touching Stripe when given %s (%j)', (apiKey, args) => {
+  ])('exits non-zero without touching Stripe when given %s (%j) without --live', (apiKey, args) => {
     const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
       env: { ...process.env, STRIPE_SECRET_KEY: apiKey, STRIPE_API_KEY: apiKey },
       encoding: 'utf8',
@@ -146,6 +175,39 @@ describe('stripe-setup CLI live-key guard', () => {
     const output = `${result.stdout}\n${result.stderr}`;
     expect(output).not.toMatch(/not implemented/i);
     expect(output).toMatch(/live|test/i);
+  });
+
+  it.each([
+    ['sk_test_fake_key_for_test', ['--live']],
+    ['rk_test_fake_key_for_test', ['--live']],
+    ['sk_test_fake_key_for_test', ['--live', '--check']],
+    ['rk_test_fake_key_for_test', ['--live', '--check']],
+  ])('exits non-zero without touching Stripe when given test key %s with %j', (apiKey, args) => {
+    const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+      env: { ...process.env, STRIPE_SECRET_KEY: apiKey, STRIPE_API_KEY: apiKey },
+      encoding: 'utf8',
+    });
+
+    expect(result.status).not.toBe(0);
+    const output = `${result.stdout}\n${result.stderr}`;
+    expect(output).not.toMatch(/not implemented/i);
+    expect(output).toMatch(/--live|live/i);
+  });
+
+  it('exits non-zero without touching Stripe when --live is passed with no key', () => {
+    const env = { ...process.env };
+    delete env['STRIPE_SECRET_KEY'];
+    delete env['STRIPE_API_KEY'];
+
+    const result = spawnSync(process.execPath, [SCRIPT_PATH, '--live'], {
+      env,
+      encoding: 'utf8',
+    });
+
+    expect(result.status).not.toBe(0);
+    const output = `${result.stdout}\n${result.stderr}`;
+    expect(output).not.toMatch(/not implemented/i);
+    expect(output).toMatch(/--live|live/i);
   });
 });
 
@@ -158,6 +220,9 @@ describe('planStripeSetup', () => {
     expect(plan.deactivatePriceIds).toEqual([]);
 
     expect(plan.createProducts.map((p) => p.lookupKey).sort()).toEqual([...ALL_LOOKUP_KEYS].sort());
+    expect(Object.fromEntries(plan.createProducts.map((p) => [p.lookupKey, p.name]))).toEqual(
+      EXPECTED_PRODUCT_NAMES,
+    );
 
     const pricesByKey = new Map(plan.createPrices.map((p) => [p.lookupKey, p]));
     expect(pricesByKey.size).toBe(4);
@@ -381,5 +446,64 @@ describe('planStripeSetup', () => {
     const plan = planStripeSetup(withUnrelated, STUDENT_PLUS_OFFERS);
     expect(plan.inSync).toBe(true);
     expect(plan.deactivatePriceIds).not.toContain('price_other');
+  });
+
+  it('plans only the real catalog (no simulation_test) when given LIVE_CATALOG', () => {
+    const plan = planStripeSetup(emptyState(), STUDENT_PLUS_OFFERS, LIVE_CATALOG);
+
+    expect(plan.inSync).toBe(false);
+    expect(plan.drifts.length).toBeGreaterThan(0);
+    expect(plan.deactivatePriceIds).toEqual([]);
+
+    expect(plan.createProducts.map((p) => p.lookupKey).sort()).toEqual([...LIVE_LOOKUP_KEYS].sort());
+    expect(plan.createProducts.map((p) => p.lookupKey)).not.toContain('simulation_test');
+    expect(Object.fromEntries(plan.createProducts.map((p) => [p.lookupKey, p.name]))).toEqual({
+      student_plus_monthly: EXPECTED_PRODUCT_NAMES.student_plus_monthly,
+      student_plus_preadmitere: EXPECTED_PRODUCT_NAMES.student_plus_preadmitere,
+      student_plus_admitere: EXPECTED_PRODUCT_NAMES.student_plus_admitere,
+    });
+
+    const pricesByKey = new Map(plan.createPrices.map((p) => [p.lookupKey, p]));
+    expect(pricesByKey.size).toBe(3);
+    expect(pricesByKey.has('simulation_test')).toBe(false);
+    expect(pricesByKey.get('student_plus_monthly')).toMatchObject({
+      lookupKey: 'student_plus_monthly',
+      currency: 'ron',
+      unitAmount: STUDENT_PLUS_OFFERS.monthly.price * 100,
+      recurringInterval: 'month',
+    });
+    expect(pricesByKey.get('student_plus_preadmitere')).toMatchObject({
+      lookupKey: 'student_plus_preadmitere',
+      currency: 'ron',
+      unitAmount: STUDENT_PLUS_OFFERS.preadmitere.price * 100,
+      recurringInterval: null,
+    });
+    expect(pricesByKey.get('student_plus_admitere')).toMatchObject({
+      lookupKey: 'student_plus_admitere',
+      currency: 'ron',
+      unitAmount: STUDENT_PLUS_OFFERS.admitere.price * 100,
+      recurringInterval: null,
+    });
+
+    expect(plan.portal).toEqual({ kind: 'create', features: EXPECTED_PORTAL_FEATURES });
+  });
+
+  it('is idempotent with LIVE_CATALOG and stays inSync without simulation_test', () => {
+    const firstPlan = planStripeSetup(emptyState(), STUDENT_PLUS_OFFERS, LIVE_CATALOG);
+    const afterFirst = applyPlan(emptyState(), firstPlan);
+
+    const activeByKey = activePricesByLookupKey(afterFirst);
+    for (const key of LIVE_LOOKUP_KEYS) {
+      expect(activeByKey.get(key)).toHaveLength(1);
+    }
+    expect(activeByKey.has('simulation_test')).toBe(false);
+
+    const secondPlan = planStripeSetup(afterFirst, STUDENT_PLUS_OFFERS, LIVE_CATALOG);
+    expect(secondPlan.inSync).toBe(true);
+    expect(secondPlan.drifts).toEqual([]);
+    expect(secondPlan.createProducts).toEqual([]);
+    expect(secondPlan.createPrices).toEqual([]);
+    expect(secondPlan.deactivatePriceIds).toEqual([]);
+    expect(secondPlan.portal).toEqual({ kind: 'keep' });
   });
 });
