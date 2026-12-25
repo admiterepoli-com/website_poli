@@ -199,10 +199,6 @@ export function bindPlanPicker(): void {
   });
 }
 
-/**
- * Opens the modal on the plan step, or on the sign-in step for a signed-out visitor. Exposed as
- * `window.openUpgradeModal` (ex: simulari).
- */
 export function openUpgradeModal(): void {
   if (!auth.currentUser) {
     openModal();

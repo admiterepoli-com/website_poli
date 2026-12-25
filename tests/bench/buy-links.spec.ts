@@ -1,6 +1,35 @@
 import type { Page } from '@playwright/test';
 
-import { expect, findAuthUidByEmail, test } from './fixtures';
+import {
+  BENCH_DATABASE_ID,
+  BENCH_PROJECT_ID,
+  expect,
+  findAuthUidByEmail,
+  readEmulatorPorts,
+  test,
+} from './fixtures';
+
+async function patchEmulatedUserDoc(
+  uid: string,
+  fields: Record<string, { stringValue?: string; timestampValue?: string }>,
+): Promise<void> {
+  const { firestore } = readEmulatorPorts();
+  const mask = Object.keys(fields)
+    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
+    .join('&');
+  const res = await fetch(
+    `http://127.0.0.1:${firestore}/v1/projects/${BENCH_PROJECT_ID}/databases/${BENCH_DATABASE_ID}/documents/users/${uid}?${mask}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer owner',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ fields }),
+    },
+  );
+  if (!res.ok) throw new Error(`Firestore emulator PATCH returned ${res.status}`);
+}
 
 async function signUpFreeAccount(page: Page, label: string): Promise<{ email: string; uid: string }> {
   const email = `bench-buylinks-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -129,4 +158,68 @@ test('Free account reaches Stripe Checkout for Lunar from the exam gate', async 
 
   await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
   await expect(page.locator('body')).toContainText(/92[,.]00/, { timeout: 25_000 });
+});
+
+test('signed-out click on /simulari archive lock opens sign-in and does not reach Checkout', async ({
+  page,
+}) => {
+  const popups: string[] = [];
+  page.on('popup', (popup) => popups.push(popup.url()));
+
+  await page.goto('/simulari');
+  await page.locator('#sim4-header').click();
+  const buyBtn = page.locator('#dropdown-arhiva-sim-4').getByRole('button', { name: 'Cumpără acces' });
+  await expect(buyBtn).toBeVisible({ timeout: 15_000 });
+  await buyBtn.click();
+
+  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
+  await expect(page.locator('#auth-step-auth')).toHaveClass(/active/);
+  expect(page.url()).not.toMatch(/checkout\.stripe\.com|gumroad\.com/);
+  expect(popups).toEqual([]);
+});
+
+test('Free account reaches Stripe Checkout for Lunar from /simulari archive lock', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUpFreeAccount(page, 'simulari-lock');
+
+  await page.goto('/simulari');
+  await page.locator('#sim4-header').click();
+  const buyBtn = page.locator('#dropdown-arhiva-sim-4').getByRole('button', { name: 'Cumpără acces' });
+  await expect(buyBtn).toBeVisible({ timeout: 15_000 });
+  await buyBtn.click();
+
+  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
+  await expect(page.locator('#auth-step-plan')).toHaveClass(/active/);
+  await page.getByRole('button', { name: 'Începe acum' }).click();
+
+  await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
+  await expect(page.locator('body')).toContainText(/92[,.]00/, { timeout: 25_000 });
+});
+
+test('failed checkout on /profil places the error right under the upgrade button, above past payments', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const { uid } = await signUpFreeAccount(page, 'profile-error-order');
+  await patchEmulatedUserDoc(uid, {
+    stripeCustomerId: { stringValue: 'cus_test_returning_free' },
+    paidAt: { timestampValue: '2026-01-15T10:00:00Z' },
+  });
+
+  await page.route('**/createCheckoutSession', (route) => route.abort());
+
+  await page.goto('/profil');
+  await expect(page.locator('.profile-cancel-section')).toBeVisible({ timeout: 15_000 });
+  await page.locator('.profile-plan-col', { hasText: 'Student Plus' }).click();
+  await page.locator('#btn-upgrade-plan').click();
+
+  const errorBox = page.locator('#profile-plan-content .checkout-error[role="alert"]');
+  await expect(errorBox).toBeVisible({ timeout: 10_000 });
+  await expect(errorBox).toHaveText('Nu am putut deschide pagina de plată. Încearcă din nou.');
+
+  const isDirectlyAfterButton = await page.evaluate(() => {
+    const btn = document.getElementById('btn-upgrade-plan');
+    return btn?.nextElementSibling?.classList.contains('checkout-error') ?? false;
+  });
+  expect(isDirectlyAfterButton).toBe(true);
 });

@@ -32,7 +32,6 @@ function showCheckoutError(button: HTMLButtonElement, message: string): void {
   button.parentElement?.append(box);
 }
 
-/** Starts Checkout from a buy button outside the plan picker; a failure shows next to the button. */
 export async function buyStudentPlus(
   button: HTMLButtonElement,
   billing: BillingId,

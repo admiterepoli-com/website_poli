@@ -18,7 +18,6 @@ export interface CardContext {
   userLevel: UserLevel;
   /** docId -> YouTube id, filled from Firestore for the lessons the user may watch. */
   videoIds: Readonly<Record<string, string>>;
-  /** Email of the signed-in user. */
   email: string | null | undefined;
 }
 
