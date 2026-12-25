@@ -17,6 +17,7 @@
     "visual": "node scripts/visual.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "stripe:setup": "node --env-file=functions/.secret.local scripts/stripe-setup.ts",
     "typecheck": "astro check && tsc --noEmit"
   },
   "devDependencies": {
