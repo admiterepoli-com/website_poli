@@ -1,19 +1,11 @@
 import type { SimulationId } from '../../../shared/checkout';
+import { clearCheckoutError, showCheckoutError } from './checkout-error';
 import { errorInfo, simulationCheckoutErrorMessage } from './errors';
 
 export const BUY_SIMULATION_ATTR = 'data-buy-simulation';
 
 export function isSoldSeparately(price: number | null): boolean {
   return price !== null && price > 0;
-}
-
-function showCheckoutError(button: HTMLButtonElement, message: string): void {
-  const box = document.createElement('div');
-  box.className = 'auth-error visible';
-  box.style.cssText = 'width:100%;margin:0.75rem 0 0;box-sizing:border-box;';
-  box.setAttribute('role', 'alert');
-  box.textContent = message;
-  button.parentElement?.append(box);
 }
 
 export function bindSimulationBuyButton(
@@ -28,7 +20,7 @@ export function bindSimulationBuyButton(
       return;
     }
     button.disabled = true;
-    button.parentElement?.querySelector('[role="alert"]')?.remove();
+    clearCheckoutError(button);
     try {
       const { startSimulationCheckout } = await import('./checkout');
       await startSimulationCheckout(simulationId);

@@ -1,5 +1,6 @@
 import type { BillingId } from '../../types/firestore';
 import { auth } from './app';
+import { clearCheckoutError, showCheckoutError } from './checkout-error';
 import { runCheckoutFlow, type CheckoutFlowDeps, type CheckoutFlowOutcome } from './checkout-flow';
 import { openModal } from './modal';
 
@@ -24,21 +25,13 @@ export async function startStudentPlusCheckout(
   });
 }
 
-function showCheckoutError(button: HTMLButtonElement, message: string): void {
-  const box = document.createElement('div');
-  box.className = 'auth-error checkout-error visible';
-  box.setAttribute('role', 'alert');
-  box.textContent = message;
-  button.parentElement?.append(box);
-}
-
 export async function buyStudentPlus(
   button: HTMLButtonElement,
   billing: BillingId,
   openSignIn?: () => void,
 ): Promise<void> {
   button.disabled = true;
-  button.parentElement?.querySelector('.checkout-error')?.remove();
+  clearCheckoutError(button);
   try {
     await startStudentPlusCheckout(billing, {
       onError: (message) => showCheckoutError(button, message),
