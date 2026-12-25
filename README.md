@@ -12,7 +12,7 @@ Live site: https://admiterepoli.com
   pre-rendered to plain HTML in `dist/`; the browser scripts are small TypeScript modules.
 - **Accounts and data**: Firebase Auth + Firestore (named database `admiterepoli`), used from
   the npm Firebase SDK.
-- **Payments**: Stripe Checkout and Customer Portal. Cloud Functions (`functions/`, Node 20,
+- **Payments**: Stripe Checkout and Customer Portal. Cloud Functions (`functions/`, Node 22,
   TypeScript) open them and receive the Stripe webhook, which updates the user's status in
   Firestore; a scheduled function ends access after its last day.
 - **Other services**: Google Analytics 4 (only after cookie consent), Web3Forms (contact form),
@@ -124,6 +124,8 @@ named above, and the type check fails until they agree:
   time (simulation gate, archive lock and countdown on `/simulari`).
 
 ## Deployment
+
+The first live Stripe release follows [`docs/stripe-go-live.md`](docs/stripe-go-live.md).
 
 - **Site**: `.github/workflows/deploy.yml` builds and publishes `dist/` to GitHub Pages on every
   push to `main` (after the repository's Pages source is set to "GitHub Actions").
