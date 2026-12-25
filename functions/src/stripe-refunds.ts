@@ -67,7 +67,6 @@ async function findSubscriptionPurchase(
   return uid && subscriptionId ? { kind: 'subscription', uid, subscriptionId } : null;
 }
 
-/** Returns `null` when another payment that was not refunded still covers the same purchase. */
 export async function findRefundedPurchase(
   stripe: RefundLookupStripeClient,
   charge: Stripe.Charge,

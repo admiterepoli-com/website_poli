@@ -379,7 +379,6 @@ describe('planStripeWebhookWrite (refunds)', () => {
   it('returns null when the refunded payment is one the account no longer relies on', () => {
     const event = buildChargeRefundedEvent({ amount: 34_500, amountRefunded: 34_500, refunded: true });
 
-    // Earlier Preadmitere refunded after upgrading to Admitere.
     assert.equal(
       planStripeWebhookWrite(
         event,
@@ -390,7 +389,6 @@ describe('planStripeWebhookWrite (refunds)', () => {
       null,
     );
 
-    // Earlier Fixed-term plan refunded when account is now on a Lunar subscription.
     assert.equal(
       planStripeWebhookWrite(
         event,
@@ -407,7 +405,6 @@ describe('planStripeWebhookWrite (refunds)', () => {
       null,
     );
 
-    // Earlier Lunar subscription refunded when account is now on a newer subscription.
     assert.equal(
       planStripeWebhookWrite(
         event,
@@ -424,7 +421,6 @@ describe('planStripeWebhookWrite (refunds)', () => {
       null,
     );
 
-    // Earlier Lunar subscription refunded when account is now on Admitere.
     assert.equal(
       planStripeWebhookWrite(
         event,
@@ -435,7 +431,6 @@ describe('planStripeWebhookWrite (refunds)', () => {
       null,
     );
 
-    // Refunded simulation that the account does not hold.
     assert.equal(
       planStripeWebhookWrite(
         event,
@@ -446,7 +441,6 @@ describe('planStripeWebhookWrite (refunds)', () => {
       null,
     );
 
-    // Missing user document or unresolved purchase lookup.
     assert.equal(
       planStripeWebhookWrite(event, null, undefined, {
         kind: 'fixed_term',
@@ -692,6 +686,113 @@ describe('handleStripeWebhook (signed charge.refunded events)', () => {
       await handleStripeWebhook(makeSignedRequest(event), reply.res, deps);
       assert.equal(reply.status, 500);
       assert.deepEqual(canceledIds, ['sub_fail_1']);
+    } finally {
+      errorMock.mock.restore();
+    }
+  });
+
+  it('skips purchase lookup on a signed partial refund', async () => {
+    const { deps, db, lookedUpChargeIds } = makeDeps({
+      initial: {
+        'uid-partial': { status: 'paid', billing: 'admitere', accessUntil: ADMITERE_END, paidAt: PAID_AT },
+      },
+      purchase: { kind: 'fixed_term', uid: 'uid-partial', billing: 'admitere' },
+    });
+    const event = buildChargeRefundedEvent({
+      chargeId: 'ch_partial_skip',
+      amount: 48_000,
+      amountRefunded: 12_000,
+      refunded: false,
+    });
+    const reply = makeResponse();
+
+    await handleStripeWebhook(makeSignedRequest(event), reply.res, deps);
+
+    assert.equal(reply.status, 200);
+    assert.deepEqual(lookedUpChargeIds, []);
+    assert.equal(db.writes.length, 0);
+  });
+
+  it('treats an already-canceled subscription as canceled and still sets the account Free', async () => {
+    const db = new FakeWebhookFirestore({
+      'uid-already-canceled': {
+        status: 'paid',
+        billing: 'monthly',
+        stripeSubscriptionId: 'sub_already_canceled',
+        accessUntil: PERIOD_END,
+        paidAt: PAID_AT,
+      },
+    });
+    const deps: StripeWebhookDeps = {
+      db,
+      stripe: {
+        webhooks: stripeClient.webhooks,
+        subscriptions: {
+          cancel: async () => {
+            throw new Error('No such subscription or already canceled');
+          },
+          retrieve: async (id) => ({ id, status: 'canceled' }) as unknown as Stripe.Subscription,
+        },
+      },
+      webhookSecret: WEBHOOK_SECRET,
+      lookupRefundedPurchase: async () => ({
+        kind: 'subscription',
+        uid: 'uid-already-canceled',
+        subscriptionId: 'sub_already_canceled',
+      }),
+    };
+    const reply = makeResponse();
+
+    await handleStripeWebhook(
+      makeSignedRequest(buildChargeRefundedEvent({ chargeId: 'ch_already_canceled' })),
+      reply.res,
+      deps,
+    );
+
+    assert.equal(reply.status, 200);
+    assert.equal(db.users.get('uid-already-canceled')?.status, 'free');
+    assert.ok(db.users.get('uid-already-canceled')?.refundedAt instanceof Timestamp);
+  });
+
+  it('returns 500 without writing to Firestore when cancel fails and the subscription is still active', async () => {
+    const db = new FakeWebhookFirestore({
+      'uid-still-active': {
+        status: 'paid',
+        billing: 'monthly',
+        stripeSubscriptionId: 'sub_still_active',
+        accessUntil: PERIOD_END,
+        paidAt: PAID_AT,
+      },
+    });
+    const deps: StripeWebhookDeps = {
+      db,
+      stripe: {
+        webhooks: stripeClient.webhooks,
+        subscriptions: {
+          cancel: async () => {
+            throw new Error('temporary stripe failure');
+          },
+          retrieve: async (id) => ({ id, status: 'active' }) as unknown as Stripe.Subscription,
+        },
+      },
+      webhookSecret: WEBHOOK_SECRET,
+      lookupRefundedPurchase: async () => ({
+        kind: 'subscription',
+        uid: 'uid-still-active',
+        subscriptionId: 'sub_still_active',
+      }),
+    };
+    const reply = makeResponse();
+    const errorMock = mock.method(console, 'error', () => {});
+    try {
+      await handleStripeWebhook(
+        makeSignedRequest(buildChargeRefundedEvent({ chargeId: 'ch_still_active' })),
+        reply.res,
+        deps,
+      );
+      assert.equal(reply.status, 500);
+      assert.equal(db.writes.length, 0);
+      assert.equal(db.users.get('uid-still-active')?.status, 'paid');
     } finally {
       errorMock.mock.restore();
     }
