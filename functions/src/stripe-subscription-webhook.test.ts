@@ -474,6 +474,135 @@ describe('planStripeWebhookWrite (subscriptions)', () => {
       null,
     );
   });
+
+  it('ignores an out-of-order customer.subscription.updated from an earlier billing period after renewal', () => {
+    const staleSub = buildSubscription({
+      id: 'sub_1',
+      uid: 'uid-renewed',
+      status: 'active',
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const write = planStripeWebhookWrite(buildSubscriptionEvent('customer.subscription.updated', staleSub), {
+      status: 'paid',
+      billing: 'monthly',
+      stripeSubscriptionId: 'sub_1',
+      accessUntil: Timestamp.fromMillis(PERIOD_END_2 * 1000),
+    });
+
+    assert.equal(write, null);
+  });
+
+  it('does not resurrect access when a duplicate checkout.session.completed arrives after cancellation', () => {
+    const canceledSub = buildSubscription({
+      id: 'sub_1',
+      uid: 'uid-ended',
+      status: 'canceled',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const event = buildSubscriptionCheckoutEvent({ uid: 'uid-ended', subscriptionId: 'sub_1' });
+
+    assert.equal(planStripeWebhookWrite(event, { status: 'free' }, canceledSub), null);
+  });
+
+  it('preserves pending_cancellation when a duplicate checkout.session.completed sees cancel_at set', () => {
+    const cancellingSub = buildSubscription({
+      id: 'sub_1',
+      uid: 'uid-cancelling',
+      status: 'active',
+      cancelAt: PERIOD_END_1,
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const event = buildSubscriptionCheckoutEvent({ uid: 'uid-cancelling', subscriptionId: 'sub_1' });
+
+    const write = planStripeWebhookWrite(
+      event,
+      {
+        status: 'pending_cancellation',
+        billing: 'monthly',
+        stripeSubscriptionId: 'sub_1',
+        accessUntil: Timestamp.fromMillis(PERIOD_END_1 * 1000),
+      },
+      cancellingSub,
+    );
+
+    assert.ok(write);
+    assert.equal(write.data.status, 'pending_cancellation');
+  });
+
+  it('sets status to free when customer.subscription.updated reports status unpaid', () => {
+    const unpaidSub = buildSubscription({
+      id: 'sub_1',
+      uid: 'uid-unpaid',
+      status: 'unpaid',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const write = planStripeWebhookWrite(buildSubscriptionEvent('customer.subscription.updated', unpaidSub), {
+      status: 'paid',
+      billing: 'monthly',
+      stripeSubscriptionId: 'sub_1',
+      accessUntil: Timestamp.fromMillis(PERIOD_END_1 * 1000),
+    });
+
+    assert.ok(write);
+    assert.equal(write.data.status, 'free');
+  });
+
+  it('ignores subscription events when the user is on a fixed-term plan', () => {
+    const canceledSub = buildSubscription({
+      id: 'sub_old',
+      uid: 'uid-fixed',
+      status: 'canceled',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const write = planStripeWebhookWrite(
+      buildSubscriptionEvent('customer.subscription.deleted', canceledSub),
+      {
+        status: 'paid',
+        billing: 'preadmitere',
+        stripeSubscriptionId: 'sub_old',
+        accessUntil: Timestamp.fromMillis(PERIOD_END_2 * 1000),
+      },
+    );
+
+    assert.equal(write, null);
+  });
+
+  it('ignores customer.subscription.updated arriving before checkout.session.completed while user is free', () => {
+    const activeSub = buildSubscription({
+      id: 'sub_early',
+      uid: 'uid-early',
+      status: 'active',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const write = planStripeWebhookWrite(buildSubscriptionEvent('customer.subscription.updated', activeSub), {
+      status: 'free',
+    });
+
+    assert.equal(write, null);
+  });
+
+  it('does not shorten access when checkout.session.completed arrives for a user with longer paid accessUntil', () => {
+    const sub = buildSubscription({
+      id: 'sub_short',
+      uid: 'uid-longer',
+      status: 'active',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const event = buildSubscriptionCheckoutEvent({ uid: 'uid-longer', subscriptionId: 'sub_short' });
+
+    const write = planStripeWebhookWrite(
+      event,
+      {
+        status: 'paid',
+        billing: 'admitere',
+        accessUntil: Timestamp.fromMillis(PERIOD_END_2 * 1000),
+      },
+      sub,
+    );
+
+    assert.equal(write, null);
+  });
 });
 
 describe('handleStripeWebhook (signed subscription events)', () => {
@@ -608,5 +737,90 @@ describe('handleStripeWebhook (signed subscription events)', () => {
     assert.equal(reply.status, 400);
     assert.equal(db.writes.length, 0);
     assert.equal(db.users.get('uid-sub')?.status, 'paid');
+  });
+
+  it('returns HTTP 500 without writing when an active subscription has no billing period item', async () => {
+    const malformedSub = buildSubscription({
+      id: 'sub_no_items',
+      uid: 'uid-bad',
+      status: 'active',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    malformedSub.items.data = [];
+    const { deps, db } = makeDeps({ 'uid-bad': { status: 'free' } }, { sub_no_items: malformedSub });
+    const req = makeSignedRequest(
+      buildSubscriptionCheckoutEvent({ uid: 'uid-bad', subscriptionId: 'sub_no_items' }),
+    );
+    const reply = makeResponse();
+
+    await handleStripeWebhook(req, reply.res, deps);
+
+    assert.equal(reply.status, 500);
+    assert.equal(db.writes.length, 0);
+    assert.equal(db.users.get('uid-bad')?.status, 'free');
+  });
+
+  it('supports resubscribing under a new subscription id while ignoring stale events from the old one', async () => {
+    const sub1 = buildSubscription({
+      id: 'sub_first',
+      uid: 'uid-resub',
+      status: 'active',
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const sub2 = buildSubscription({
+      id: 'sub_second',
+      uid: 'uid-resub',
+      status: 'active',
+      currentPeriodEnd: PERIOD_END_2,
+    });
+    const { deps, db } = makeDeps({ 'uid-resub': { status: 'free' } }, { sub_first: sub1, sub_second: sub2 });
+
+    const firstReply = makeResponse();
+    await handleStripeWebhook(
+      makeSignedRequest(buildSubscriptionCheckoutEvent({ uid: 'uid-resub', subscriptionId: 'sub_first' })),
+      firstReply.res,
+      deps,
+    );
+    assert.equal(firstReply.status, 200);
+    assert.equal(db.users.get('uid-resub')?.stripeSubscriptionId, 'sub_first');
+
+    const delReply = makeResponse();
+    await handleStripeWebhook(
+      makeSignedRequest(
+        buildSubscriptionEvent(
+          'customer.subscription.deleted',
+          buildSubscription({ id: 'sub_first', uid: 'uid-resub', status: 'canceled' }),
+        ),
+      ),
+      delReply.res,
+      deps,
+    );
+    assert.equal(delReply.status, 200);
+    assert.equal(db.users.get('uid-resub')?.status, 'free');
+
+    const secondReply = makeResponse();
+    await handleStripeWebhook(
+      makeSignedRequest(buildSubscriptionCheckoutEvent({ uid: 'uid-resub', subscriptionId: 'sub_second' })),
+      secondReply.res,
+      deps,
+    );
+    assert.equal(secondReply.status, 200);
+    assert.equal(db.users.get('uid-resub')?.status, 'paid');
+    assert.equal(db.users.get('uid-resub')?.stripeSubscriptionId, 'sub_second');
+
+    const staleOldReply = makeResponse();
+    await handleStripeWebhook(
+      makeSignedRequest(
+        buildSubscriptionEvent(
+          'customer.subscription.deleted',
+          buildSubscription({ id: 'sub_first', uid: 'uid-resub', status: 'canceled' }),
+        ),
+      ),
+      staleOldReply.res,
+      deps,
+    );
+    assert.equal(staleOldReply.status, 200);
+    assert.equal(db.users.get('uid-resub')?.status, 'paid');
+    assert.equal(db.users.get('uid-resub')?.stripeSubscriptionId, 'sub_second');
   });
 });

@@ -247,4 +247,38 @@ describe('handleCreateCheckoutSession (monthly subscription)', () => {
     );
     assert.equal(stripe.createdSessions.length, 0);
   });
+
+  it('rejects a signed-out caller requesting Lunar with unauthenticated', async () => {
+    const { deps, stripe } = makeDeps();
+
+    await assert.rejects(
+      () =>
+        handleCreateCheckoutSession(
+          {
+            auth: undefined,
+            data: { billing: 'monthly', cancelPath: '/profil' },
+          },
+          deps,
+        ),
+      (err) => assertHttpsErrorCode(err, 'unauthenticated'),
+    );
+    assert.equal(stripe.createdCustomers.length, 0);
+    assert.equal(stripe.createdSessions.length, 0);
+  });
+
+  it('falls back to site origin for an external cancelPath on Lunar checkout', async () => {
+    const { deps, stripe } = makeDeps({
+      'uid-free': { status: 'free', email: 'elev@example.com', stripeCustomerId: 'cus_1' },
+    });
+
+    await handleCreateCheckoutSession(
+      {
+        auth: { uid: 'uid-free', token: { email: 'elev@example.com' } },
+        data: { billing: 'monthly', cancelPath: 'https://evil.example/phish' },
+      },
+      deps,
+    );
+
+    assert.equal(stripe.createdSessions[0]?.cancel_url, `${SITE_ORIGIN}/`);
+  });
 });
