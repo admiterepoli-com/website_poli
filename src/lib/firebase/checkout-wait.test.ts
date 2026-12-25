@@ -159,4 +159,38 @@ describe('waitForCheckoutCompletion', () => {
     expect(onTimeout).not.toHaveBeenCalled();
     expect(onPaid).not.toHaveBeenCalled();
   });
+
+  it('supports a custom isPurchased predicate for a Free account buying a single simulation', () => {
+    let listener: ((data: UserDoc) => void) | undefined;
+    const unsubscribe = vi.fn();
+    const onPaid = vi.fn();
+    const onTimeout = vi.fn();
+
+    waitForCheckoutCompletion({
+      subscribe: (onData) => {
+        listener = onData;
+        return unsubscribe;
+      },
+      isPurchased: (data) => data.purchasedSimulations?.includes('simulation_test') ?? false,
+      onPaid,
+      onTimeout,
+    });
+
+    listener?.({ status: 'free', purchasedSimulations: ['simulare_09_05'] });
+    expect(onPaid).not.toHaveBeenCalled();
+    expect(unsubscribe).not.toHaveBeenCalled();
+
+    const purchasedDoc: UserDoc = {
+      status: 'free',
+      purchasedSimulations: ['simulare_09_05', 'simulation_test'],
+    };
+    listener?.(purchasedDoc);
+
+    expect(onPaid).toHaveBeenCalledTimes(1);
+    expect(onPaid).toHaveBeenCalledWith(purchasedDoc);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS);
+    expect(onTimeout).not.toHaveBeenCalled();
+  });
 });
