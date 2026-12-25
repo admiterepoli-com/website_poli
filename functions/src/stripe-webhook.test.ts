@@ -215,6 +215,58 @@ describe('planStripeWebhookWrite', () => {
     });
     assert.equal(planStripeWebhookWrite(event, { status: 'free' }), null);
   });
+
+  it('does not shorten a longer active Fixed-term plan', () => {
+    const preadmitereEvent = buildCheckoutCompletedEvent({
+      uid: 'uid-adm',
+      billing: 'preadmitere',
+      created: 1_780_000_500,
+    });
+    const currentUser: UserDoc<Timestamp> = {
+      status: 'paid',
+      billing: 'admitere',
+      accessUntil: Timestamp.fromDate(ADMITERE_END),
+      paidAt: Timestamp.fromMillis(1_780_000_000 * 1000),
+    };
+    assert.equal(planStripeWebhookWrite(preadmitereEvent, currentUser), null);
+  });
+
+  it('extends a shorter active Fixed-term plan to Admitere', () => {
+    const admitereEvent = buildCheckoutCompletedEvent({
+      uid: 'uid-pre',
+      billing: 'admitere',
+      created: 1_780_000_500,
+    });
+    const currentUser: UserDoc<Timestamp> = {
+      status: 'paid',
+      billing: 'preadmitere',
+      accessUntil: Timestamp.fromDate(PREADMITERE_END),
+      paidAt: Timestamp.fromMillis(1_780_000_000 * 1000),
+    };
+    const write = planStripeWebhookWrite(admitereEvent, currentUser);
+    assert.ok(write);
+    assert.equal(write.data.billing, 'admitere');
+    assert.equal(write.data.accessUntil.toMillis(), ADMITERE_END.getTime());
+  });
+
+  it('does not re-grant access when a previously applied event is replayed after refund or expiry', () => {
+    const event = buildCheckoutCompletedEvent({
+      uid: 'uid-refunded',
+      billing: 'preadmitere',
+      created: 1_780_000_000,
+    });
+    const currentUser: UserDoc<Timestamp> = {
+      status: 'free',
+      billing: 'preadmitere',
+      paidAt: Timestamp.fromMillis(1_780_000_000 * 1000),
+    };
+    assert.equal(planStripeWebhookWrite(event, currentUser), null);
+  });
+
+  it('ignores non-fixed-term billing metadata on checkout.session.completed', () => {
+    const monthlyEvent = buildCheckoutCompletedEvent({ uid: 'uid-m', billing: 'monthly' });
+    assert.equal(planStripeWebhookWrite(monthlyEvent, { status: 'free' }), null);
+  });
 });
 
 describe('handleStripeWebhook', () => {
@@ -358,5 +410,45 @@ describe('handleStripeWebhook', () => {
 
     assert.equal(reply.status, 405);
     assert.equal(db.writes.length, 0);
+  });
+
+  it('returns 500 and writes nothing when STRIPE_WEBHOOK_SECRET is unset', async () => {
+    const { db } = makeDeps({ 'uid-pre': { status: 'free' } });
+    const req = makeSignedRequest(buildCheckoutCompletedEvent({ uid: 'uid-pre', billing: 'preadmitere' }));
+    const reply = makeResponse();
+    const errorMock = mock.method(console, 'error', () => {});
+    try {
+      await handleStripeWebhook(req, reply.res, { db, stripe: stripeClient, webhookSecret: undefined });
+      assert.equal(reply.status, 500);
+      assert.equal(db.writes.length, 0);
+    } finally {
+      errorMock.mock.restore();
+    }
+  });
+
+  it('returns 500 when Firestore fails so Stripe retries the delivery', async () => {
+    const failingDb: StripeWebhookFirestore = {
+      collection: () => ({
+        doc: () => ({
+          get: async () => ({ exists: true, data: () => ({ status: 'free' }) }),
+          set: async () => {
+            throw new Error('firestore unavailable');
+          },
+        }),
+      }),
+    };
+    const req = makeSignedRequest(buildCheckoutCompletedEvent({ uid: 'uid-pre', billing: 'preadmitere' }));
+    const reply = makeResponse();
+    const errorMock = mock.method(console, 'error', () => {});
+    try {
+      await handleStripeWebhook(req, reply.res, {
+        db: failingDb,
+        stripe: stripeClient,
+        webhookSecret: WEBHOOK_SECRET,
+      });
+      assert.equal(reply.status, 500);
+    } finally {
+      errorMock.mock.restore();
+    }
   });
 });

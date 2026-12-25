@@ -7,11 +7,9 @@ export interface StudentPlusLookupKeys {
   admitere: 'student_plus_admitere';
 }
 
-/** Input of the callable `createCheckoutSession`. `cancelPath` is a path on the site. */
 export type CheckoutSessionInput =
   { billing: BillingId; cancelPath?: string } | { simulationId: string; cancelPath?: string };
 
 export interface CheckoutSessionResult {
-  /** Stripe-hosted Checkout page. */
   url: string;
 }

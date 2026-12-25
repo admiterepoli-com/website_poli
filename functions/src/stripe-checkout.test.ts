@@ -52,6 +52,7 @@ class FakeCheckoutFirestore implements CheckoutFirestore {
 
 class FakeCheckoutStripe implements CheckoutStripeClient {
   readonly createdCustomers: Stripe.CustomerCreateParams[] = [];
+  readonly createdCustomerOptions: Array<Stripe.RequestOptions | undefined> = [];
   readonly priceLookups: Stripe.PriceListParams[] = [];
   readonly createdSessions: Stripe.Checkout.SessionCreateParams[] = [];
   private readonly pricesByLookupKey: Map<string, string>;
@@ -63,8 +64,9 @@ class FakeCheckoutStripe implements CheckoutStripeClient {
   }
 
   readonly customers = {
-    create: async (params: Stripe.CustomerCreateParams) => {
+    create: async (params: Stripe.CustomerCreateParams, options?: Stripe.RequestOptions) => {
       this.createdCustomers.push(params);
+      this.createdCustomerOptions.push(options);
       return { id: this.nextCustomerId };
     },
   };
@@ -312,5 +314,81 @@ describe('handleCreateCheckoutSession', () => {
       (err) => err instanceof HttpsError,
     );
     assert.equal(stripe.createdSessions.length, 0);
+  });
+
+  it('rejects monthly billing and simulationId with unimplemented before touching Stripe', async () => {
+    const { deps, stripe } = makeDeps({ 'uid-free': { status: 'free', email: 'elev@example.com' } });
+
+    for (const data of [
+      { billing: 'monthly', cancelPath: '/' },
+      { simulationId: 'simulare_09_05', cancelPath: '/simulari' },
+    ]) {
+      await assert.rejects(
+        () =>
+          handleCreateCheckoutSession(
+            { auth: { uid: 'uid-free', token: { email: 'elev@example.com' } }, data },
+            deps,
+          ),
+        (err) => assertHttpsErrorCode(err, 'unimplemented'),
+      );
+    }
+    assert.equal(stripe.createdCustomers.length, 0);
+    assert.equal(stripe.createdSessions.length, 0);
+  });
+
+  it('passes customer idempotency key and uid metadata, and falls back to Firestore email or omits it', async () => {
+    const { deps, db, stripe } = makeDeps({
+      'uid-doc-email': { status: 'free', email: 'stored@example.com' },
+    });
+
+    await handleCreateCheckoutSession(
+      { auth: { uid: 'uid-doc-email' }, data: { billing: 'preadmitere', cancelPath: '/profil?tab=1' } },
+      deps,
+    );
+    assert.deepEqual(stripe.createdCustomers[0], {
+      email: 'stored@example.com',
+      metadata: { uid: 'uid-doc-email' },
+    });
+    assert.deepEqual(stripe.createdCustomerOptions[0], { idempotencyKey: 'customer-uid-doc-email' });
+    assert.equal(stripe.createdSessions[0]?.locale, 'ro');
+    assert.equal(stripe.createdSessions[0]?.cancel_url, `${SITE_ORIGIN}/profil?tab=1`);
+
+    await handleCreateCheckoutSession({ auth: { uid: 'uid-no-doc' }, data: { billing: 'admitere' } }, deps);
+    assert.deepEqual(stripe.createdCustomers[1], { metadata: { uid: 'uid-no-doc' } });
+    assert.equal(db.writes.at(-1)?.uid, 'uid-no-doc');
+  });
+
+  it('rejects javascript:, backslash, and lookalike-host cancelPath values back to site home', async () => {
+    const { deps, stripe } = makeDeps({
+      'uid-free': { status: 'free', stripeCustomerId: 'cus_1' },
+    });
+
+    for (const cancelPath of [
+      'javascript:alert(1)',
+      '\\\\evil.example/phish',
+      'https://admiterepoli.com.evil.example/phish',
+    ]) {
+      await handleCreateCheckoutSession(
+        { auth: { uid: 'uid-free' }, data: { billing: 'preadmitere', cancelPath } },
+        deps,
+      );
+      assert.equal(stripe.createdSessions.at(-1)?.cancel_url, `${SITE_ORIGIN}/`);
+    }
+  });
+
+  it('fails with internal when Stripe returns a Checkout Session without a URL', async () => {
+    const { deps, stripe } = makeDeps({
+      'uid-free': { status: 'free', stripeCustomerId: 'cus_1' },
+    });
+    stripe.nextSessionUrl = null;
+
+    await assert.rejects(
+      () =>
+        handleCreateCheckoutSession(
+          { auth: { uid: 'uid-free' }, data: { billing: 'preadmitere', cancelPath: '/' } },
+          deps,
+        ),
+      (err) => assertHttpsErrorCode(err, 'internal'),
+    );
   });
 });

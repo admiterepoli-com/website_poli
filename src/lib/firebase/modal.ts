@@ -10,7 +10,6 @@ import {
   type StudentPlusOffer,
 } from '../../data/offers';
 
-/** The error boxes of the modal: `#auth-error-login`, `#auth-error-register` and `#auth-error-plan`. */
 export type AuthPanelId = 'login' | 'register' | 'plan';
 
 /** The two steps of the modal: `#auth-step-auth` and `#auth-step-plan`. */

@@ -40,7 +40,6 @@ export type PlanId = 'standard' | 'student-plus';
 /** Billing option chosen in the plan picker (`data-billing`). */
 export type BillingId = 'monthly' | 'preadmitere' | 'admitere';
 
-/** The billing options paid once, with access until a fixed date. */
 export type FixedTermBillingId = Exclude<BillingId, 'monthly'>;
 
 /**
@@ -67,9 +66,7 @@ export interface UserDoc<Timestamp = unknown> {
   gumroadProduct?: string | null;
   /** `null` for one-time fixed-term plans; set for the monthly subscription. */
   gumroadSubscriptionId?: string | null;
-  /** Billing option bought via Stripe (`monthly`, `preadmitere`, or `admitere`). */
   billing?: BillingId;
-  /** Stripe Customer id created for this account and reused across checkouts. */
   stripeCustomerId?: string;
   paidAt?: Timestamp;
   /** End of a fixed-term plan (preadmitere / admitere). Absent for subscriptions. */
