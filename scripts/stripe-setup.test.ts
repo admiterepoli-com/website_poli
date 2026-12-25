@@ -69,6 +69,15 @@ function applyPlan(state: ExistingStripeState, plan: StripeSetupPlan): ExistingS
     productByKey.set(create.lookupKey, id);
   }
 
+  const productUpdates = new Map(plan.updateProducts.map((u) => [u.id, u.name]));
+  for (const product of products) {
+    const updatedName = productUpdates.get(product.id);
+    if (updatedName !== undefined) {
+      product.name = updatedName;
+      product.active = true;
+    }
+  }
+
   const deactivateSet = new Set(plan.deactivatePriceIds);
   const transferredKeys = new Set<string>(
     plan.createPrices.filter((p) => p.transferLookupKey).map((p) => p.lookupKey),
@@ -208,6 +217,21 @@ describe('stripe-setup CLI live-key guard', () => {
     const output = `${result.stdout}\n${result.stderr}`;
     expect(output).not.toMatch(/not implemented/i);
     expect(output).toMatch(/--live|live/i);
+  });
+
+  it.each([
+    ['sk_test_fake_key_for_test', ['--chek']],
+    ['sk_live_fake_key_for_test', ['--live', '--chek']],
+    ['sk_test_fake_key_for_test', ['--dry-run']],
+  ])('exits non-zero without touching Stripe on unknown CLI flag (%s, %j)', (apiKey, args) => {
+    const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+      env: { ...process.env, STRIPE_SECRET_KEY: apiKey, STRIPE_API_KEY: apiKey },
+      encoding: 'utf8',
+    });
+
+    expect(result.status).not.toBe(0);
+    const output = `${result.stdout}\n${result.stderr}`;
+    expect(output).toMatch(/unknown|option|flag/i);
   });
 });
 
@@ -505,5 +529,108 @@ describe('planStripeSetup', () => {
     expect(secondPlan.createPrices).toEqual([]);
     expect(secondPlan.deactivatePriceIds).toEqual([]);
     expect(secondPlan.portal).toEqual({ kind: 'keep' });
+  });
+
+  it('reactivates an archived product and renames a drifted product without recreating its price', () => {
+    const synced = applyPlan(emptyState(), planStripeSetup(emptyState(), STUDENT_PLUS_OFFERS));
+    const monthlyProduct = synced.products.find((p) => p.lookupKey === 'student_plus_monthly');
+    const admitereProduct = synced.products.find((p) => p.lookupKey === 'student_plus_admitere');
+    expect(monthlyProduct).toBeDefined();
+    expect(admitereProduct).toBeDefined();
+
+    const drifted: ExistingStripeState = {
+      ...synced,
+      products: synced.products.map((p) => {
+        if (p.id === monthlyProduct?.id) return { ...p, active: false };
+        if (p.id === admitereProduct?.id) return { ...p, name: 'Old Name' };
+        return p;
+      }),
+    };
+
+    const plan = planStripeSetup(drifted, STUDENT_PLUS_OFFERS);
+    expect(plan.inSync).toBe(false);
+    expect(plan.createProducts).toEqual([]);
+    expect(plan.createPrices).toEqual([]);
+    expect(plan.deactivatePriceIds).toEqual([]);
+    expect(plan.updateProducts).toEqual([
+      { id: monthlyProduct?.id, name: EXPECTED_PRODUCT_NAMES.student_plus_monthly },
+      { id: admitereProduct?.id, name: EXPECTED_PRODUCT_NAMES.student_plus_admitere },
+    ]);
+
+    const fixed = applyPlan(drifted, plan);
+    expect(planStripeSetup(fixed, STUDENT_PLUS_OFFERS).inSync).toBe(true);
+  });
+
+  it('prefers an active product over an archived product with the same lookup key', () => {
+    const synced = applyPlan(emptyState(), planStripeSetup(emptyState(), STUDENT_PLUS_OFFERS));
+    const withArchivedFirst: ExistingStripeState = {
+      ...synced,
+      products: [
+        {
+          id: 'prod_archived_old',
+          name: 'Old Archived',
+          active: false,
+          lookupKey: 'student_plus_monthly',
+        },
+        ...synced.products,
+      ],
+    };
+
+    const plan = planStripeSetup(withArchivedFirst, STUDENT_PLUS_OFFERS);
+    expect(plan.inSync).toBe(true);
+    expect(plan.updateProducts).toEqual([]);
+    expect(plan.createPrices).toEqual([]);
+  });
+
+  it('replaces an active price attached to the wrong product and transfers its lookup key', () => {
+    const synced = applyPlan(emptyState(), planStripeSetup(emptyState(), STUDENT_PLUS_OFFERS));
+    const monthlyProduct = synced.products.find((p) => p.lookupKey === 'student_plus_monthly');
+    const monthlyPrice = synced.prices.find((p) => p.lookupKey === 'student_plus_monthly');
+    expect(monthlyProduct).toBeDefined();
+    expect(monthlyPrice).toBeDefined();
+
+    const drifted: ExistingStripeState = {
+      ...synced,
+      prices: synced.prices.map((p) =>
+        p.id === monthlyPrice?.id ? { ...p, productId: 'prod_unrelated' } : p,
+      ),
+    };
+
+    const plan = planStripeSetup(drifted, STUDENT_PLUS_OFFERS);
+    expect(plan.inSync).toBe(false);
+    expect(plan.createPrices).toEqual([
+      {
+        lookupKey: 'student_plus_monthly',
+        productId: monthlyProduct?.id ?? null,
+        currency: 'ron',
+        unitAmount: STUDENT_PLUS_OFFERS.monthly.price * 100,
+        recurringInterval: 'month',
+        transferLookupKey: true,
+      },
+    ]);
+    expect(plan.deactivatePriceIds).toEqual([monthlyPrice?.id]);
+  });
+
+  it('plans a portal update when the existing portal configuration is inactive', () => {
+    const synced = applyPlan(emptyState(), planStripeSetup(emptyState(), STUDENT_PLUS_OFFERS));
+    expect(synced.portalConfig).not.toBeNull();
+    const portalId = synced.portalConfig?.id ?? '';
+
+    const inactivePortal: ExistingStripeState = {
+      ...synced,
+      portalConfig: {
+        id: portalId,
+        active: false,
+        features: EXPECTED_PORTAL_FEATURES,
+      },
+    };
+
+    const plan = planStripeSetup(inactivePortal, STUDENT_PLUS_OFFERS);
+    expect(plan.inSync).toBe(false);
+    expect(plan.portal).toEqual({
+      kind: 'update',
+      id: portalId,
+      features: EXPECTED_PORTAL_FEATURES,
+    });
   });
 });
