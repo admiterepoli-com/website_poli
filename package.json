@@ -17,6 +17,8 @@
     "visual": "node scripts/visual.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "bench": "node scripts/bench.ts",
+    "test:bench": "playwright test --config playwright.bench.config.ts",
     "stripe:setup": "node --env-file=functions/.secret.local scripts/stripe-setup.ts",
     "typecheck": "astro check && tsc --noEmit"
   },
