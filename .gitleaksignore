@@ -39,5 +39,3 @@ main.js:generic-api-key:108
 main.js:generic-api-key:105
 8cae38a0b4b69382ac5c92a109feacdb40603a95:main.js:generic-api-key:106
 main.js:generic-api-key:106
-# A made-up key in a unit test.
-41d4368152ff96a98e046c782b8b9adf3dc5c20d:functions/src/stripe-subscription-webhook.test.ts:stripe-access-token:19
