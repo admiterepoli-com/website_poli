@@ -16,7 +16,8 @@
     "seo:check": "node scripts/seo-check.ts",
     "visual": "node scripts/visual.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "astro check && tsc --noEmit"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
