@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { escHtml, getBadge, initialsOf, paidPlanOf } from './format';
+import { escHtml, getBadge, initialsOf, paidPlanOf, paidPlanOfUser } from './format';
 
 describe('escHtml', () => {
   it('escapes the five HTML-special characters', () => {
@@ -46,5 +46,24 @@ describe('paidPlanOf', () => {
     expect(paidPlanOf('student-plus-lunar')).toBe('monthly');
     expect(paidPlanOf('student-plus')).toBe('legacy-3m');
     expect(paidPlanOf('')).toBe('monthly');
+  });
+});
+
+describe('paidPlanOfUser', () => {
+  it('reads the plan directly from billing', () => {
+    expect(paidPlanOfUser({ billing: 'preadmitere' })).toBe('preadmitere');
+    expect(paidPlanOfUser({ billing: 'admitere' })).toBe('admitere');
+    expect(paidPlanOfUser({ billing: 'monthly' })).toBe('monthly');
+  });
+
+  it('prefers billing over a legacy gumroadProduct field', () => {
+    expect(paidPlanOfUser({ billing: 'admitere', gumroadProduct: 'student-plus-preadmitere' })).toBe(
+      'admitere',
+    );
+  });
+
+  it('falls back to gumroadProduct when billing is absent, and defaults to monthly', () => {
+    expect(paidPlanOfUser({ gumroadProduct: 'student-plus-preadmitere' })).toBe('preadmitere');
+    expect(paidPlanOfUser({})).toBe('monthly');
   });
 });

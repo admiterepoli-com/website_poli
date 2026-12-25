@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserDoc } from '../../types/firestore';
 import { CHECKOUT_WAIT_TIMEOUT_MS, waitForCheckoutCompletion } from './checkout-wait';
-import { paidPlanOfUser } from './format';
 
 describe('waitForCheckoutCompletion', () => {
   beforeEach(() => {
@@ -159,24 +158,5 @@ describe('waitForCheckoutCompletion', () => {
     vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS + 1000);
     expect(onTimeout).not.toHaveBeenCalled();
     expect(onPaid).not.toHaveBeenCalled();
-  });
-});
-
-describe('paidPlanOfUser', () => {
-  it('reads the plan directly from billing', () => {
-    expect(paidPlanOfUser({ billing: 'preadmitere' })).toBe('preadmitere');
-    expect(paidPlanOfUser({ billing: 'admitere' })).toBe('admitere');
-    expect(paidPlanOfUser({ billing: 'monthly' })).toBe('monthly');
-  });
-
-  it('prefers billing over a legacy gumroadProduct field', () => {
-    expect(paidPlanOfUser({ billing: 'admitere', gumroadProduct: 'student-plus-preadmitere' })).toBe(
-      'admitere',
-    );
-  });
-
-  it('falls back to gumroadProduct when billing is absent, and defaults to monthly', () => {
-    expect(paidPlanOfUser({ gumroadProduct: 'student-plus-preadmitere' })).toBe('preadmitere');
-    expect(paidPlanOfUser({})).toBe('monthly');
   });
 });
