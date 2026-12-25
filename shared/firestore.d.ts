@@ -40,6 +40,8 @@ export type PlanId = 'standard' | 'student-plus';
 /** Billing option chosen in the plan picker (`data-billing`). */
 export type BillingId = 'monthly' | 'preadmitere' | 'admitere';
 
+export type FixedTermBillingId = Exclude<BillingId, 'monthly'>;
+
 /**
  * Identifier of a paid simulation. It equals the Gumroad product permalink and
  * is what `purchasedSimulations` contains. Note the two historical spellings.
@@ -64,6 +66,8 @@ export interface UserDoc<Timestamp = unknown> {
   gumroadProduct?: string | null;
   /** `null` for one-time fixed-term plans; set for the monthly subscription. */
   gumroadSubscriptionId?: string | null;
+  billing?: BillingId;
+  stripeCustomerId?: string;
   paidAt?: Timestamp;
   /** End of a fixed-term plan (preadmitere / admitere). Absent for subscriptions. */
   accessUntil?: Timestamp;

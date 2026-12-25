@@ -6,15 +6,13 @@
 //
 // Payload reference: api_gumroad_doc.txt at the repository root (sections
 // "Resource subscriptions" and "Sales").
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 
 import type { PaidSimulationId, UserDoc, UserStatus } from '../../shared/firestore.js';
-
-/** The named Firestore database that holds `users`. */
-export const DATABASE_ID = 'admiterepoli';
+import { adminApp, siteFirestore } from './firebase.js';
+import { FIXED_TERM_ACCESS_ENDS } from './fixed-term-plans.js';
 
 // Produse Gumroad one-time (o simulare, acces permanent), NU abonamente.
 // Valorile sunt permalink-urile Gumroad şi sunt folosite ca atare în
@@ -30,8 +28,8 @@ export type SimulationPermalink = (typeof SIMULATION_PERMALINKS)[number];
 // accessUntil = ultimul moment cu acces (ora României). expireFixedTermUsers
 // retrogradează la "free" după această dată.
 export const FIXED_TERM_PLANS = {
-  'student-plus-preadmitere': new Date('2027-04-05T23:59:59+03:00'),
-  'student-plus-admitere': new Date('2027-07-31T23:59:59+03:00'),
+  'student-plus-preadmitere': FIXED_TERM_ACCESS_ENDS.preadmitere,
+  'student-plus-admitere': FIXED_TERM_ACCESS_ENDS.admitere,
 } as const satisfies Record<string, Date>;
 export type FixedTermPlan = keyof typeof FIXED_TERM_PLANS;
 
@@ -436,14 +434,10 @@ export async function handleGumroadWebhook(
   }
 }
 
-// Created on the first request, not at module load: the default app may already
-// exist (the scheduled jobs in trials.ts initialise it lazily too), and a second
-// initializeApp() would throw.
 function productionDeps(): WebhookDeps {
-  const app = getApps().length === 0 ? initializeApp() : getApp();
   return {
-    db: getFirestore(app, DATABASE_ID),
-    auth: getAuth(app),
+    db: siteFirestore(),
+    auth: getAuth(adminApp()),
     webhookToken: process.env.WEBHOOK_TOKEN,
   };
 }

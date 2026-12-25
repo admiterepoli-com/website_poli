@@ -2,31 +2,17 @@
 //
 // Ported from the legacy functions/index.js. The schedules, the queries, the
 // Firestore writes and the log lines are the same as before; only the types are new.
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import {
-  FieldValue,
-  getFirestore,
-  Timestamp,
-  type Firestore,
-  type UpdateData,
-} from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type UpdateData } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import type { UserDoc } from '../../shared/firestore.js';
-import { DATABASE_ID } from './gumroad.js';
+import { siteFirestore } from './firebase.js';
 
 /** An update to users/{uid}, as the admin SDK writes it. */
 type UserUpdate = UpdateData<UserDoc<Timestamp>>;
 
 /** Firestore batches accept at most 500 operations. */
 const BATCH_LIMIT = 500;
-
-// The app may already exist (gumroadWebhook initialises it lazily too), and a
-// second initializeApp() would throw.
-function usersDb(): Firestore {
-  const app = getApps().length === 0 ? initializeApp() : getApp();
-  return getFirestore(app, DATABASE_ID);
-}
 
 // Expirare planuri fixe (preadmitere / admitere): zilnic la 00:10 ora României,
 // retrogradează la "free" userii plătiţi al căror accessUntil a trecut.
@@ -35,7 +21,7 @@ function usersDb(): Firestore {
 export const expireFixedTermUsers = onSchedule(
   { schedule: '10 0 * * *', timeZone: 'Europe/Bucharest' },
   async () => {
-    const db = usersDb();
+    const db = siteFirestore();
     const now = Timestamp.now();
     const snap = await db.collection('users').where('accessUntil', '<=', now).get();
 

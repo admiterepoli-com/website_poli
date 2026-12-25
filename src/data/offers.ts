@@ -10,6 +10,7 @@
  * of DOM and Firebase imports, and never import a simulation data file here: this module ships in
  * the client bundle of every page, and those files hold the answers.
  */
+import type { StudentPlusLookupKeys } from '../../shared/checkout';
 import type { BillingId, PaidSimulationId } from '../types/firestore';
 
 /** The billing options, in the order of the plan picker toggle and of its `data-<billing>` attributes. */
@@ -62,7 +63,7 @@ export const STUDENT_PLUS_LOOKUP_KEYS = {
   monthly: 'student_plus_monthly',
   preadmitere: 'student_plus_preadmitere',
   admitere: 'student_plus_admitere',
-} as const satisfies Record<BillingId, string>;
+} as const satisfies StudentPlusLookupKeys;
 
 /** The Standard plan is free for every billing option. */
 export const STANDARD_PLAN_PRICE = 0;

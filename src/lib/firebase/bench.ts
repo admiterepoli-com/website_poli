@@ -1,6 +1,7 @@
 import type { FirebaseOptions } from 'firebase/app';
 import { connectAuthEmulator, type Auth } from 'firebase/auth';
 import { connectFirestoreEmulator, type Firestore } from 'firebase/firestore';
+import { connectFunctionsEmulator, type Functions } from 'firebase/functions';
 
 import { emulators } from '../../../firebase.json';
 
@@ -14,4 +15,8 @@ export function connectToEmulators(auth: Auth, db: Firestore): void {
     disableWarnings: true,
   });
   connectFirestoreEmulator(db, emulators.firestore.host, emulators.firestore.port);
+}
+
+export function connectFunctionsToEmulator(functions: Functions): void {
+  connectFunctionsEmulator(functions, emulators.functions.host, emulators.functions.port);
 }
