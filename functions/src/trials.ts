@@ -9,7 +9,37 @@ import type { UserDoc } from '../../shared/firestore.js';
 import { siteFirestore } from './firebase.js';
 
 /** An update to users/{uid}, as the admin SDK writes it. */
-type UserUpdate = UpdateData<UserDoc<Timestamp>>;
+export type UserUpdate = UpdateData<UserDoc<Timestamp>>;
+
+export interface ExpiryUserDocSnapshot {
+  readonly id: string;
+  readonly ref: unknown;
+  get(field: string): unknown;
+}
+
+export interface ExpiryWriteBatch {
+  update(ref: unknown, data: UserUpdate): unknown;
+  commit(): Promise<unknown>;
+}
+
+export interface ExpiryFirestore {
+  collection(path: 'users'): {
+    where(
+      field: 'accessUntil',
+      op: '<=',
+      value: Timestamp,
+    ): {
+      get(): Promise<{ readonly docs: readonly ExpiryUserDocSnapshot[] }>;
+    };
+  };
+  batch(): ExpiryWriteBatch;
+}
+
+export async function runExpireUsers(db: ExpiryFirestore, now: Timestamp = Timestamp.now()): Promise<number> {
+  void db;
+  void now;
+  throw new Error('not implemented');
+}
 
 /** Firestore batches accept at most 500 operations. */
 const BATCH_LIMIT = 500;

@@ -18,7 +18,7 @@ export interface CardContext {
   userLevel: UserLevel;
   /** docId -> YouTube id, filled from Firestore for the lessons the user may watch. */
   videoIds: Readonly<Record<string, string>>;
-  email: string | null | undefined;
+  email?: string | null | undefined;
 }
 
 export function canWatch(lesson: Lesson, userLevel: UserLevel): boolean {
