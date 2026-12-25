@@ -2,7 +2,7 @@
 /**
  * Ported from legacy/politica-confidentialitate.html on LegalLayout: the layout renders the
  * wrapper, the h1 and the date line; the `.legal-section` blocks are copied
- * as they are. The legacy page has no inline <style> and no inline script
+ * as they are, except the payment passages (docs/adr/0004-legal-text-names-stripe.md). The legacy page has no inline <style> and no inline script
  * besides analytics.
  */
 import LegalLayout from '../layouts/LegalLayout.astro';
@@ -32,7 +32,7 @@ import LegalLayout from '../layouts/LegalLayout.astro';
                     <ul>
                         <li><strong>Status abonament</strong> (free / paid) — pentru a controla accesul la resurse premium</li>
                         <li><strong>Plan selectat și tip facturare</strong> — lunar sau trimestrial</li>
-                        <li><strong>ID tranzacție Gumroad</strong> — pentru reconcilierea plăților</li>
+                        <li><strong>ID client și ID plată Stripe</strong> — pentru reconcilierea plăților</li>
                         <li><strong>Data înregistrării și data plății</strong></li>
                     </ul>
 
@@ -61,7 +61,7 @@ import LegalLayout from '../layouts/LegalLayout.astro';
                     <h2>4. Terți care prelucrează date în numele nostru</h2>
                     <ul>
                         <li><strong>Google Firebase</strong> (Firebase Authentication + Firestore) — stocare date cont și rezultate. Serverele sunt în UE/SUA. <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Politică Firebase</a></li>
-                        <li><strong>Gumroad</strong> — procesarea plăților pentru abonamentul Student Plus. Primim doar ID-ul tranzacției și statusul plății. <a href="https://gumroad.com/privacy" target="_blank" rel="noopener">Politică Gumroad</a></li>
+                        <li><strong>Stripe</strong> — procesarea plăților pentru Student Plus și simulări. Nu primim datele cardului tău; primim doar ID-ul clientului, ID-ul plății și statusul plății. <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Politică Stripe</a></li>
                         <li><strong>Google Analytics 4</strong> — analiză trafic, cu acordul tău. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Politică Google</a></li>
                         <li><strong>Web3Forms</strong> — trimiterea mesajelor prin formularul de contact. <a href="https://web3forms.com/privacy" target="_blank" rel="noopener">Politică Web3Forms</a></li>
                         <li><strong>Google Fonts</strong> — încărcarea fonturilor (Plus Jakarta Sans, DM Sans, Source Sans Pro, JetBrains Mono) de pe serverele fonts.googleapis.com și fonts.gstatic.com. Poate înregistra IP-ul tău. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Politică Google</a></li>
