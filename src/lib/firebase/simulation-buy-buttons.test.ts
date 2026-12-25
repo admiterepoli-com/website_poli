@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('./app', () => ({ db: {} }));
+vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn() }));
+
+import { PAID_SIMULATION_OFFERS } from '../../data/offers';
+
+const { decideSimulariLockAction } = await import('./simulari-lock');
+const { decideExamGateBuyAction } = await import('./exam-gate');
+
+describe('decideSimulariLockAction', () => {
+  it('shows no buy button when the user already has access', () => {
+    expect(decideSimulariLockAction(null, true)).toBe('none');
+    expect(decideSimulariLockAction(25, true)).toBe('none');
+  });
+
+  it('shows only the Student Plus upgrade action when the simulation has no price', () => {
+    expect(decideSimulariLockAction(null, false)).toBe('upgrade');
+    expect(decideSimulariLockAction(0, false)).toBe('upgrade');
+    expect(decideSimulariLockAction(-10, false)).toBe('upgrade');
+  });
+
+  it('shows the single-simulation buy button when the simulation has a positive price', () => {
+    expect(decideSimulariLockAction(25, false)).toBe('buy-simulation');
+  });
+});
+
+describe('decideExamGateBuyAction', () => {
+  it('shows only Student Plus when the simulation has no price', () => {
+    expect(decideExamGateBuyAction(null)).toBe('student-plus');
+    expect(decideExamGateBuyAction(0)).toBe('student-plus');
+    expect(decideExamGateBuyAction(-5)).toBe('student-plus');
+  });
+
+  it('shows the single-simulation buy button when the simulation has a positive price', () => {
+    expect(decideExamGateBuyAction(25)).toBe('buy-simulation');
+  });
+});
+
+describe('real paid simulations stay unpriced outside bench mode', () => {
+  it('keeps both real simulations at price null so neither lock nor gate shows a buy button', () => {
+    expect(PAID_SIMULATION_OFFERS.simulare_09_05.price).toBeNull();
+    expect(PAID_SIMULATION_OFFERS['simulare-21-07'].price).toBeNull();
+    expect(decideSimulariLockAction(PAID_SIMULATION_OFFERS.simulare_09_05.price, false)).toBe('upgrade');
+    expect(decideExamGateBuyAction(PAID_SIMULATION_OFFERS['simulare-21-07'].price)).toBe('student-plus');
+  });
+
+  it('does not include simulation_test in default (non-bench) PAID_SIMULATION_OFFERS', () => {
+    expect('simulation_test' in PAID_SIMULATION_OFFERS).toBe(false);
+  });
+});

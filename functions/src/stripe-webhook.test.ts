@@ -68,6 +68,15 @@ function buildUnknownEvent(): Stripe.Event {
   } as Stripe.Event;
 }
 
+function resolvePaidAt(value: FixedTermPlanWrite['paidAt'], fallback: Timestamp): Timestamp {
+  return value instanceof Timestamp ? value : fallback;
+}
+
+function assertFixedTermWrite(data: StripeWebhookUserWrite): FixedTermPlanWrite {
+  assert.ok('billing' in data, 'expected a FixedTermPlanWrite');
+  return data;
+}
+
 function applyWrite(
   current: UserDoc<Timestamp> | null,
   write: StripeWebhookUserWrite,
@@ -152,10 +161,11 @@ describe('planStripeWebhookWrite', () => {
 
     assert.ok(write);
     assert.equal(write.uid, 'uid-pre');
-    assert.equal(write.data.status, 'paid');
-    assert.equal(write.data.billing, 'preadmitere');
-    assert.equal(write.data.accessUntil.toMillis(), PREADMITERE_END.getTime());
-    assert.ok(write.data.paidAt !== undefined);
+    const data = assertFixedTermWrite(write.data);
+    assert.equal(data.status, 'paid');
+    assert.equal(data.billing, 'preadmitere');
+    assert.equal(data.accessUntil.toMillis(), PREADMITERE_END.getTime());
+    assert.ok(data.paidAt !== undefined);
   });
 
   it('activates Admitere until 2027-07-31 23:59:59 Bucharest time', () => {
@@ -164,10 +174,11 @@ describe('planStripeWebhookWrite', () => {
 
     assert.ok(write);
     assert.equal(write.uid, 'uid-adm');
-    assert.equal(write.data.status, 'paid');
-    assert.equal(write.data.billing, 'admitere');
-    assert.equal(write.data.accessUntil.toMillis(), ADMITERE_END.getTime());
-    assert.ok(write.data.paidAt !== undefined);
+    const data = assertFixedTermWrite(write.data);
+    assert.equal(data.status, 'paid');
+    assert.equal(data.billing, 'admitere');
+    assert.equal(data.accessUntil.toMillis(), ADMITERE_END.getTime());
+    assert.ok(data.paidAt !== undefined);
   });
 
   it('gives the same document when the same event is processed twice', () => {
