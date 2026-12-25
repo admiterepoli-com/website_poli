@@ -44,9 +44,17 @@ interface AuthLookupResponse {
 
 export async function findAuthUidByEmail(email: string): Promise<string | null> {
   const { auth } = readEmulatorPorts();
-  const res = await fetch(`http://127.0.0.1:${auth}/emulator/v1/projects/${BENCH_PROJECT_ID}/accounts`, {
-    headers: { Authorization: 'Bearer owner' },
-  });
+  const res = await fetch(
+    `http://127.0.0.1:${auth}/identitytoolkit.googleapis.com/v1/projects/${BENCH_PROJECT_ID}/accounts:query`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer owner',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    },
+  );
   if (!res.ok) return null;
   const data = (await res.json()) as AuthLookupResponse;
   const match = data.userInfo?.find((u) => u.email?.toLowerCase() === email.toLowerCase());
