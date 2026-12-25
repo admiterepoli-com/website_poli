@@ -15,6 +15,7 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 
 - `./setup` once per worktree: dependencies, the Stripe CLI, the Stripe test key into `functions/.secret.local`.
 - `./check` before every push: lint, types, format, Vitest, build, `seo:check`, functions lint/types/format/tests, gitleaks.
+- The secret scan reads the commits of the checked-out branch only. Values that look like secrets but aren't (Stripe lookup keys, fake test keys) are allowlisted by regex in `.gitleaks.toml`; `.gitleaksignore` lists old findings by fingerprint.
 - `npm run dev` for the site. `npm run visual -- <slug>` when a ticket changes visible markup (`npx playwright install chromium` once).
 - Stripe CLI: `export PATH="$HOME/.stripe/bin:$PATH"`, then `set -a; . ~/.config/admiterepoli/stripe-test.env; set +a; export STRIPE_API_KEY=$STRIPE_SECRET_KEY`. `stripe docs <path>` reads Stripe's docs; the `stripe-best-practices` skill covers integration choices.
 - `npm run stripe:setup` makes the Stripe test account match `src/data/offers.ts` (safe to re-run); add `-- --check` to only compare. The script takes a live key only with `--live`.
