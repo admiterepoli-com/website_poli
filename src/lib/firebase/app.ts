@@ -2,6 +2,8 @@ import { initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
+import { benchFirebaseConfig, connectToEmulators } from './bench';
+
 /** Same public web config as `legacy/firebase-auth.js`. */
 const firebaseConfig: FirebaseOptions = {
   apiKey: 'AIzaSyAml8nJ8UOh9wrIhI6f-3K6-tOaPYLz_c4',
@@ -13,7 +15,11 @@ const firebaseConfig: FirebaseOptions = {
   measurementId: 'G-CQJCR937EB',
 };
 
-export const app: FirebaseApp = initializeApp(firebaseConfig);
+const isBenchBuild = import.meta.env.MODE === 'bench';
+
+export const app: FirebaseApp = initializeApp(isBenchBuild ? benchFirebaseConfig : firebaseConfig);
 export const auth: Auth = getAuth(app);
 /** The site uses the named Firestore database `admiterepoli`, not the default one. */
 export const db: Firestore = getFirestore(app, 'admiterepoli');
+
+if (isBenchBuild) connectToEmulators(auth, db);
