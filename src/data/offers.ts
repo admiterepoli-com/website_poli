@@ -57,6 +57,13 @@ export const STUDENT_PLUS_OFFERS = {
   },
 } as const satisfies Record<BillingId, StudentPlusOffer>;
 
+/** Stripe lookup key of each billing option's price (docs/adr/0003-prices-by-lookup-key.md). */
+export const STUDENT_PLUS_LOOKUP_KEYS = {
+  monthly: 'student_plus_monthly',
+  preadmitere: 'student_plus_preadmitere',
+  admitere: 'student_plus_admitere',
+} as const satisfies Record<BillingId, string>;
+
 /** The Standard plan is free for every billing option. */
 export const STANDARD_PLAN_PRICE = 0;
 

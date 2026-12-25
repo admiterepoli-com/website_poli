@@ -1,11 +1,10 @@
 import { pathToFileURL } from 'node:url';
 import Stripe from 'stripe';
 
-import { STUDENT_PLUS_OFFERS } from '../src/data/offers.ts';
+import { STUDENT_PLUS_LOOKUP_KEYS, STUDENT_PLUS_OFFERS } from '../src/data/offers.ts';
 import type { BillingId } from '../src/types/firestore.ts';
 
-export type StripeLookupKey =
-  'student_plus_monthly' | 'student_plus_preadmitere' | 'student_plus_admitere' | 'simulation_test';
+export type StripeLookupKey = (typeof STUDENT_PLUS_LOOKUP_KEYS)[BillingId] | 'simulation_test';
 
 export interface ExistingProduct {
   id: string;
@@ -97,19 +96,19 @@ interface CatalogItem {
 
 export const TEST_CATALOG: readonly CatalogItem[] = [
   {
-    lookupKey: 'student_plus_monthly',
+    lookupKey: STUDENT_PLUS_LOOKUP_KEYS.monthly,
     name: 'Student Plus Lunar',
     priceInRon: (offers) => offers.monthly.price,
     recurringInterval: 'month',
   },
   {
-    lookupKey: 'student_plus_preadmitere',
+    lookupKey: STUDENT_PLUS_LOOKUP_KEYS.preadmitere,
     name: 'Student Plus Preadmitere',
     priceInRon: (offers) => offers.preadmitere.price,
     recurringInterval: null,
   },
   {
-    lookupKey: 'student_plus_admitere',
+    lookupKey: STUDENT_PLUS_LOOKUP_KEYS.admitere,
     name: 'Student Plus Admitere',
     priceInRon: (offers) => offers.admitere.price,
     recurringInterval: null,
