@@ -53,6 +53,7 @@ export async function handleCreatePortalSession(
   const { url } = await stripe.billingPortal.sessions.create({
     customer: user.stripeCustomerId,
     return_url: `${siteOrigin}/profil`,
+    locale: 'ro',
   });
   return { url };
 }
