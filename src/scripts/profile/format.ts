@@ -2,7 +2,7 @@
  * Pure helpers of the profile page (from legacy `profile.js`). No DOM and no Firebase, so the unit
  * tests load them in plain Node.
  */
-import type { UserDoc } from '../../types/firestore';
+import type { BillingId, UserDoc } from '../../types/firestore';
 
 /** Escapes text for use inside HTML markup and attribute values (legacy `escHtml`). */
 export function escHtml(value: unknown): string {
@@ -43,9 +43,10 @@ export function formatRoDate(date: Date): string {
   return date.toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Which Student Plus plan a paid account has, from its Gumroad product permalink. */
-export type PaidPlan = 'monthly' | 'preadmitere' | 'admitere' | 'legacy-3m';
+/** Which Student Plus plan a paid account has. `legacy-3m` was sold only on Gumroad. */
+export type PaidPlan = BillingId | 'legacy-3m';
 
+/** The plan sold as a Gumroad product permalink. */
 export function paidPlanOf(product: string): PaidPlan {
   // Ordinea contează: „student-plus-preadmitere” conţine şi „admitere”.
   if (product.includes('preadmitere')) return 'preadmitere';
@@ -56,6 +57,5 @@ export function paidPlanOf(product: string): PaidPlan {
 }
 
 export function paidPlanOfUser(userData: Pick<UserDoc, 'billing' | 'gumroadProduct'>): PaidPlan {
-  void userData;
-  throw new Error('not implemented');
+  return userData.billing ?? paidPlanOf(userData.gumroadProduct ?? '');
 }

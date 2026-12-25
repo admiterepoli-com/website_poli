@@ -12,7 +12,8 @@ import type { User } from 'firebase/auth';
 
 import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import type { BillingId, UserDoc } from '../../types/firestore';
-import { escHtml, formatRoDate, paidPlanOf, type PaidPlan } from './format';
+import { hasStudentPlus } from '../../lib/firebase/access';
+import { escHtml, formatRoDate, paidPlanOfUser, type PaidPlan } from './format';
 
 const { monthly, preadmitere, admitere } = STUDENT_PLUS_OFFERS;
 
@@ -42,16 +43,26 @@ function isBillingId(value: string | undefined): value is BillingId {
   return value === 'monthly' || value === 'preadmitere' || value === 'admitere';
 }
 
+/** Stands in for the plan card after Checkout, without buy buttons, so nobody pays twice. */
+export function renderCheckoutMessage(message: string): void {
+  const container = document.getElementById('profile-plan-content');
+  if (!container) return;
+  const text = document.createElement('p');
+  text.className = 'profile-muted';
+  text.setAttribute('role', 'status');
+  text.textContent = message;
+  container.replaceChildren(text);
+}
+
 export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): void {
   const container = document.getElementById('profile-plan-content');
   if (!container) return;
 
   const isTrial = userData.status === 'trial';
   const isTrialPending = userData.status === 'trial_pending';
-  const isPaid = userData.status === 'paid' || userData.status === 'pending_cancellation';
+  const isPaid = hasStudentPlus(userData);
   const isPendingCancellation = userData.status === 'pending_cancellation';
-  const product = (isPaid && userData.gumroadProduct) || '';
-  const paidPlan = paidPlanOf(product);
+  const paidPlan = paidPlanOfUser(userData);
   const planName = isPaid ? PAID_PLAN_INFO[paidPlan].name : 'Standard';
   const planPrice = PAID_PLAN_INFO[paidPlan].price;
   const accessUntilDate =
@@ -98,7 +109,8 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
     ? `https://gumroad.com/subscriptions/${encodeURIComponent(userData.gumroadSubscriptionId)}/manage`
     : null;
 
-  const isSubscription = !!userData.gumroadSubscriptionId;
+  const isFixedTerm = userData.billing === 'preadmitere' || userData.billing === 'admitere';
+  const isSubscription = !isFixedTerm && !!userData.gumroadSubscriptionId;
 
   const cancelSection = isPaid
     ? `
@@ -121,7 +133,11 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
             ? `Ai acces complet până pe <strong>${accessUntilText}</strong> inclusiv.`
             : 'Ai acces complet pe perioada planului cumpărat.'
         } Nu se reînnoiește automat.</p>
-        <p class="profile-muted" style="margin-top:0.5rem">Dacă dorești un refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>
+        ${
+          isFixedTerm
+            ? ''
+            : `<p class="profile-muted" style="margin-top:0.5rem">Dacă dorești un refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>`
+        }
       `
       }
     </div>
