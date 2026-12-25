@@ -14,13 +14,16 @@ function applySimulationField(
 ): string[] {
   const current = [...(existing ?? [])];
   if (Array.isArray(value)) return [...value];
-  assert.ok(value instanceof FieldValue, 'expected string[] or FieldValue.arrayUnion');
+  assert.ok(value instanceof FieldValue, 'expected string[] or FieldValue.arrayUnion/arrayRemove');
   for (const id of knownSimulationIds) {
     if (value.isEqual(FieldValue.arrayUnion(id))) {
       return current.includes(id) ? current : [...current, id];
     }
+    if (value.isEqual(FieldValue.arrayRemove(id))) {
+      return current.filter((item) => item !== id);
+    }
   }
-  assert.fail('FieldValue did not match FieldValue.arrayUnion for any known simulation id');
+  assert.fail('FieldValue did not match FieldValue.arrayUnion or arrayRemove for any known simulation id');
 }
 
 export function applyWebhookWrite(
@@ -29,17 +32,16 @@ export function applyWebhookWrite(
   knownSimulationIds: readonly string[] = DEFAULT_KNOWN_SIMULATION_IDS,
 ): UserDoc<Timestamp> {
   if ('purchasedSimulations' in write) {
+    const { purchasedSimulations, ...rest } = write;
     return {
       ...(current ?? {}),
+      ...rest,
       purchasedSimulations: applySimulationField(
         current?.purchasedSimulations,
-        write.purchasedSimulations,
+        purchasedSimulations,
         knownSimulationIds,
       ),
     };
-  }
-  if (write.status === 'free') {
-    return { ...(current ?? {}), status: 'free' };
   }
   return { ...(current ?? {}), ...write };
 }
