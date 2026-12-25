@@ -586,7 +586,8 @@ describe('gumroadWebhook', () => {
     it('grants every PaidSimulationId', () => {
       // Compile-time check: fails to build if PaidSimulationId gains a value
       // that SIMULATION_PERMALINKS does not list (the reverse is checked in gumroad.ts).
-      const everyIdListed: [Exclude<PaidSimulationId, SimulationPermalink>] extends [never] ? true : false = true;
+      const everyIdListed: [Exclude<PaidSimulationId, SimulationPermalink>] extends [never] ? true : false =
+        true;
       assert.equal(everyIdListed, true);
       for (const id of SIMULATION_PERMALINKS) assert.equal(matchSimulationPermalink(id), id);
     });

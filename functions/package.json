@@ -6,8 +6,10 @@
     "build": "tsc",
     "build:watch": "tsc --watch",
     "lint": "eslint .",
-    "test": "tsc && node --test lib/gumroad.test.js",
-    "deploy": "firebase deploy --only functions"
+    "test": "tsc && node --test \"lib/**/*.test.js\"",
+    "deploy": "firebase deploy --only functions",
+    "format:check": "prettier --check .",
+    "format": "prettier --write ."
   },
   "engines": {
     "node": "20"
@@ -21,6 +23,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^20.19.0",
     "eslint": "^10.15.0",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.2"
   }

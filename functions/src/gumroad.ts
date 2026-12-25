@@ -222,10 +222,7 @@ function isFlagSet(value: unknown): boolean {
  * and cannot import runtime code from the site.
  */
 function errorCode(error: unknown): string | undefined {
-  return typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    typeof error.code === 'string'
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
     ? error.code
     : undefined;
 }
