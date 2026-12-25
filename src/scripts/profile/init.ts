@@ -16,7 +16,7 @@ import { renderResultsSection } from './results';
 const UPGRADE_WAIT_MS = 3000;
 
 function watchCheckout(user: User): void {
-  renderCheckoutMessage('Confirmăm plata... Planul tău apare aici în câteva secunde.');
+  renderCheckoutMessage('Confirmăm plata… Planul tău apare aici în câteva secunde.');
   waitForCheckoutCompletion<Timestamp>({
     subscribe: (onData) =>
       onSnapshot(
