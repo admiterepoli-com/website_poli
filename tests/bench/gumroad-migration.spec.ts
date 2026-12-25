@@ -97,7 +97,7 @@ async function signInOnPage(page: Page, email: string): Promise<void> {
   await loginPanel.getByLabel('Parolă').fill(TEST_PASSWORD);
   await loginPanel.getByRole('button', { name: 'Autentifică-te' }).click();
 
-  await expect(page.locator('#auth-modal')).not.toHaveClass(/open/, { timeout: 15_000 });
+  await expect(page.locator('#auth-modal-overlay')).not.toHaveClass(/open/, { timeout: 15_000 });
 }
 
 async function withSignedInPage(
