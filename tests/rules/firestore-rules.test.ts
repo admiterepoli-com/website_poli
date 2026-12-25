@@ -24,7 +24,6 @@ const BOB_UID = 'bob';
 function validNewUser(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     email: 'Alice@Example.com',
-    emailLower: 'alice@example.com',
     status: 'free',
     selectedPlan: 'standard',
     selectedBilling: 'monthly',
@@ -36,7 +35,6 @@ function validNewUser(overrides: Record<string, unknown> = {}): Record<string, u
 function paidUserSeed(): Record<string, unknown> {
   return {
     email: 'alice@example.com',
-    emailLower: 'alice@example.com',
     displayName: 'Alice',
     status: 'paid',
     selectedPlan: 'student-plus',
@@ -49,9 +47,6 @@ function paidUserSeed(): Record<string, unknown> {
     stripeCustomerId: 'cus_test_alice',
     stripeSubscriptionId: 'sub_test_alice',
     purchasedSimulations: ['simulare_09_05'],
-    gumroadSaleId: 'sale_legacy_1',
-    gumroadProduct: 'student-plus',
-    gumroadSubscriptionId: 'gsub_legacy_1',
   };
 }
 
@@ -178,7 +173,7 @@ describe('users/{uid} — create', () => {
 
   it('allows the owner to create their document with email set to null', async () => {
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
-    await assertSucceeds(db.doc(`users/${ALICE_UID}`).set(validNewUser({ email: null, emailLower: '' })));
+    await assertSucceeds(db.doc(`users/${ALICE_UID}`).set(validNewUser({ email: null })));
   });
 
   it.each([
@@ -215,7 +210,7 @@ describe('users/{uid} — create', () => {
     },
   );
 
-  it.each(['email', 'emailLower', 'status', 'selectedPlan', 'selectedBilling', 'createdAt'] as const)(
+  it.each(['email', 'status', 'selectedPlan', 'selectedBilling', 'createdAt'] as const)(
     'denies creating a document without %s',
     async (field) => {
       const db = testEnv.authenticatedContext(ALICE_UID).firestore();
@@ -237,8 +232,6 @@ describe('users/{uid} — create', () => {
     ['invalid selectedPlan', { selectedPlan: 'premium' }],
     ['invalid selectedBilling', { selectedBilling: 'yearly' }],
     ['non-string email', { email: 123 }],
-    ['null emailLower', { emailLower: null }],
-    ['non-string emailLower', { emailLower: 123 }],
   ])('denies creating a document with %s', async (_label, override) => {
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
     await assertFails(db.doc(`users/${ALICE_UID}`).set(validNewUser(override)));
@@ -251,8 +244,8 @@ describe('users/{uid} — create', () => {
     ['billing', 'admitere'],
     ['stripeCustomerId', 'cus_stolen'],
     ['stripeSubscriptionId', 'sub_stolen'],
+    ['emailLower', 'alice@example.com'],
     ['purchasedSimulations', ['simulare_09_05']],
-    ['gumroadSaleId', 'sale_1'],
     ['displayName', 'Alice'],
     ['extraField', 'unexpected'],
   ])('denies creating a document with disallowed key %s', async (key, value) => {
@@ -265,7 +258,6 @@ describe('users/{uid} — update', () => {
   beforeEach(async () => {
     await seedDoc(`users/${ALICE_UID}`, {
       email: 'Alice@Example.com',
-      emailLower: 'alice@example.com',
       status: 'free',
       selectedPlan: 'standard',
       selectedBilling: 'monthly',
@@ -311,7 +303,7 @@ describe('users/{uid} — update', () => {
     );
   });
 
-  it('allows the owner to backfill emailLower via merge as user-sync.ts does', async () => {
+  it('denies the owner from writing emailLower via merge', async () => {
     await seedDoc(`users/${BOB_UID}`, {
       email: 'Bob@Example.com',
       status: 'free',
@@ -320,7 +312,7 @@ describe('users/{uid} — update', () => {
       createdAt: Timestamp.fromDate(new Date('2026-01-01T00:00:00Z')),
     });
     const db = testEnv.authenticatedContext(BOB_UID).firestore();
-    await assertSucceeds(db.doc(`users/${BOB_UID}`).set({ emailLower: 'bob@example.com' }, { merge: true }));
+    await assertFails(db.doc(`users/${BOB_UID}`).set({ emailLower: 'bob@example.com' }, { merge: true }));
   });
 
   it('allows the owner to update email to a string or null', async () => {
@@ -337,9 +329,6 @@ describe('users/{uid} — update', () => {
       db
         .doc(`users/${ALICE_UID}`)
         .set({ selectedPlan: 'student-plus', selectedBilling: 'admitere' }, { merge: true }),
-    );
-    await assertSucceeds(
-      db.doc(`users/${ALICE_UID}`).set({ emailLower: 'alice2@example.com' }, { merge: true }),
     );
   });
 
@@ -361,8 +350,6 @@ describe('users/{uid} — update', () => {
     ['invalid selectedPlan', { selectedPlan: 'pro' }],
     ['invalid selectedBilling', { selectedBilling: 'weekly' }],
     ['non-string email', { email: 42 }],
-    ['null emailLower', { emailLower: null }],
-    ['non-string emailLower', { emailLower: true }],
   ])('denies updating with %s', async (_label, patch) => {
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
     await assertFails(db.doc(`users/${ALICE_UID}`).update(patch));
@@ -376,10 +363,8 @@ describe('users/{uid} — update', () => {
     ['billing', 'admitere'],
     ['stripeCustomerId', 'cus_other_user'],
     ['stripeSubscriptionId', 'sub_other_user'],
+    ['emailLower', 'forged@example.com'],
     ['purchasedSimulations', ['simulare_09_05']],
-    ['gumroadSaleId', 'sale_forged'],
-    ['gumroadProduct', 'student-plus'],
-    ['gumroadSubscriptionId', 'gsub_forged'],
     ['createdAt', Timestamp.fromDate(new Date('2025-01-01T00:00:00Z'))],
     ['madeUpKey', 'anything'],
   ])('denies updating server-only or disallowed field %s', async (key, value) => {
@@ -401,9 +386,6 @@ describe('users/{uid} — update', () => {
     'stripeCustomerId',
     'stripeSubscriptionId',
     'purchasedSimulations',
-    'gumroadSaleId',
-    'gumroadProduct',
-    'gumroadSubscriptionId',
   ])('denies deleting server-only field %s', async (key) => {
     await seedDoc(`users/${ALICE_UID}`, paidUserSeed());
     const db = testEnv.authenticatedContext(ALICE_UID).firestore();
@@ -416,7 +398,7 @@ describe('users/{uid} — update', () => {
     await assertFails(db.doc(`users/${ALICE_UID}`).set(validNewUser()));
   });
 
-  it.each(['email', 'emailLower', 'displayName', 'selectedPlan', 'selectedBilling'] as const)(
+  it.each(['email', 'displayName', 'selectedPlan', 'selectedBilling'] as const)(
     'denies deleting allowed field %s',
     async (key) => {
       await seedDoc(`users/${ALICE_UID}`, paidUserSeed());

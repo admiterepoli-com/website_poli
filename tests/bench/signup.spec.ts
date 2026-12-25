@@ -39,7 +39,7 @@ test('signing up through the auth modal creates users/{uid} in the emulated Fire
     .not.toBeNull();
 
   expect(userDoc?.fields?.['email']?.stringValue).toBe(email);
-  expect(userDoc?.fields?.['emailLower']?.stringValue).toBe(email.toLowerCase());
+  expect(userDoc?.fields?.['emailLower']).toBeUndefined();
   expect(userDoc?.fields?.['status']?.stringValue).toBe('free');
   expect(userDoc?.fields?.['selectedPlan']?.stringValue).toBe('standard');
   expect(userDoc?.fields?.['selectedBilling']?.stringValue).toBe('monthly');

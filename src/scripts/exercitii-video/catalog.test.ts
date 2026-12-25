@@ -14,7 +14,6 @@ const plus: Lesson = {
 const ctx = (userLevel: CardContext['userLevel'], videoIds: Record<string, string> = {}): CardContext => ({
   userLevel,
   videoIds,
-  email: 'a+b@x.ro',
 });
 
 describe('canWatch', () => {
@@ -39,11 +38,11 @@ describe('buildCard', () => {
     expect(html).not.toContain('data-ev-open');
   });
 
-  it('renders the Plus lock upgrade button without any Gumroad link', () => {
+  it('renders the Plus lock upgrade button without any external checkout URL', () => {
     const html = buildCard(plus, ctx('account'), 0);
     expect(html).toContain('class="ev-lock is-plus"');
     expect(html).toContain('>Upgrade acum</button>');
-    expect(html).not.toMatch(/gumroad/i);
+    expect(html).not.toContain('data-upgrade-url');
   });
 
   it('opens only with a video id, and keeps the video id out of the attributes', () => {
