@@ -140,7 +140,11 @@ async function main(): Promise<void> {
   writeWebhookSecret(webhookSecret);
 
   execFileSync('npm', ['--prefix', 'functions', 'run', 'build'], { env, stdio: 'inherit' });
-  execFileSync('astro', ['build', '--mode', 'bench', '--outDir', SITE_DIR], { env, stdio: 'inherit' });
+  execFileSync(
+    'astro',
+    ['build', '--config', 'astro.bench.config.ts', '--mode', 'bench', '--outDir', SITE_DIR],
+    { env, stdio: 'inherit' },
+  );
 
   const started = Promise.all([
     startService(

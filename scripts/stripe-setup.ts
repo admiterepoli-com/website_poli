@@ -2,10 +2,11 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import Stripe from 'stripe';
 
+import { TEST_SIMULATION } from '../src/bench/test-simulation.ts';
 import { STUDENT_PLUS_LOOKUP_KEYS, STUDENT_PLUS_OFFERS } from '../src/data/offers.ts';
 import type { BillingId } from '../src/types/firestore.ts';
 
-export type StripeLookupKey = (typeof STUDENT_PLUS_LOOKUP_KEYS)[BillingId] | 'simulation_test';
+export type StripeLookupKey = (typeof STUDENT_PLUS_LOOKUP_KEYS)[BillingId] | typeof TEST_SIMULATION.lookupKey;
 
 export interface ExistingProduct {
   id: string;
@@ -115,9 +116,9 @@ export const TEST_CATALOG: readonly CatalogItem[] = [
     recurringInterval: null,
   },
   {
-    lookupKey: 'simulation_test',
+    lookupKey: TEST_SIMULATION.lookupKey,
     name: 'Simulare de test',
-    priceInRon: () => 25,
+    priceInRon: () => TEST_SIMULATION.price,
     recurringInterval: null,
     testOnly: true,
   },

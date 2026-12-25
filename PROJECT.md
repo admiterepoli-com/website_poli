@@ -19,7 +19,7 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 - `npm run dev` for the site. `npm run visual -- <slug>` when a ticket changes visible markup (`npx playwright install chromium` once).
 - Stripe CLI: `export PATH="$HOME/.stripe/bin:$PATH"`, then `set -a; . ~/.config/admiterepoli/stripe-test.env; set +a; export STRIPE_API_KEY=$STRIPE_SECRET_KEY`. `stripe docs <path>` reads Stripe's docs; the `stripe-best-practices` skill covers integration choices.
 - `npm run stripe:setup` makes the Stripe test account match `src/data/offers.ts` (safe to re-run); add `-- --check` to only compare. The script takes a live key only with `--live`.
-- Test bench: `npm run bench` starts the Auth, Firestore and Functions emulators (project `demo-admiterepoli`, ports in `firebase.json`), `stripe listen` forwarding to the emulated `stripeWebhook`, and the site on http://127.0.0.1:4321, built into `.astro/bench` with `astro build --mode bench`. It needs Java 21+ and downloads the Firestore emulator on the first run. Wait for `bench: ready`, then run `npm run test:bench` (`tests/bench/`) in another terminal; Ctrl+C stops everything. One bench runs per machine, because the ports are fixed.
+- Test bench: `npm run bench` starts the Auth, Firestore and Functions emulators (project `demo-admiterepoli`, ports in `firebase.json`), `stripe listen` forwarding to the emulated `stripeWebhook`, and the site on http://127.0.0.1:4321, built into `.astro/bench` with `astro build --config astro.bench.config.ts --mode bench`, which adds the test simulation at `/simulare-test`. It needs Java 21+ and downloads the Firestore emulator on the first run. Wait for `bench: ready`, then run `npm run test:bench` (`tests/bench/`) in another terminal; Ctrl+C stops everything. One bench runs per machine, because the ports are fixed.
 - `npm run test:rules` tests `firestore.rules` in its own Firestore emulator (needs Java 21+; ports in `firebase.rules-test.json`, so it can run next to the bench). The bench loads the same rules.
 
 ## Module map
@@ -32,6 +32,8 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 - `firestore.rules`: who can read and write each Firestore document (database `admiterepoli`). In `users/{uid}` the browser may change only the listed fields; every other field is written by the Cloud Functions. Merging does not publish them: the owner deploys them with `firebase deploy --only firestore:rules`.
 - `functions/src/`: Cloud Functions. Stripe code goes in its own modules (checkout, webhook, portal), each with a handler that takes the Stripe client and Firestore as parameters so tests can pass fakes. `index.ts` only re-exports.
 - `src/lib/firebase/bench.ts`: the emulator connection, compiled only into bench builds.
+- `src/bench/`: the test simulation sold only on the bench (`/simulare-test`, lookup key `simulation_test`).
+- `functions/src/paid-simulations.ts`: price, lookup key and page of each simulation the functions sell; `shared/checkout.d.ts` keeps it equal to `offers.ts`.
 - `scripts/`: Node 22 scripts (`stripe-setup.ts` creates the Stripe products and portal; `bench.ts` runs the test bench; the Gumroad migration).
 
 ## Where tests go
