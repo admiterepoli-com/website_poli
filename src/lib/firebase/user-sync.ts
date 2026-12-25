@@ -1,6 +1,5 @@
 /**
- * Creates or backfills the `users/{uid}` document after sign-in. Extracted from
- * `legacy/firebase-auth.js`; the written fields are unchanged.
+ * Creates the `users/{uid}` document on the first sign-in.
  */
 import type { User } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp, type FieldValue } from 'firebase/firestore';
@@ -17,11 +16,9 @@ export async function syncUserToFirestore(
   try {
     const userRef = doc(db, 'users', user.uid);
     const snap = await getDoc(userRef);
-    const emailLower = (user.email || '').toLowerCase();
     if (!snap.exists()) {
       const newUser: UserDoc<FieldValue> = {
         email: user.email,
-        emailLower,
         status: 'free',
         selectedPlan: plan || 'standard',
         selectedBilling: billing || 'monthly',
@@ -29,22 +26,6 @@ export async function syncUserToFirestore(
       };
       await setDoc(userRef, newUser);
       console.log('[Auth] Firestore: document creat pentru', user.uid);
-    } else if (emailLower && (snap.data() as UserDoc).emailLower !== emailLower) {
-      // Backfill: conturile create înainte de introducerea câmpului nu îl au, iar
-      // webhook-ul Gumroad se bazează pe el ca fallback când getUserByEmail (care e
-      // case-sensitive) nu găseşte un email salvat cu majuscule în Auth. Scriem o
-      // singură dată, la primul onAuthStateChanged de după deploy.
-      // Catch local: dacă regulile Firestore nu permit update-ul, scrierea ar eşua
-      // la FIECARE încărcare de pagină pentru fiecare cont vechi. E o îmbunătăţire
-      // oportunistă, nu are voie să rupă fluxul de autentificare.
-      try {
-        const backfill: UserDoc = { emailLower };
-        await setDoc(userRef, backfill, { merge: true });
-        console.log('[Auth] Firestore: emailLower completat pentru', user.uid);
-      } catch (e) {
-        const { code, message } = errorInfo(e);
-        console.warn('[Auth] Nu am putut completa emailLower:', code || message);
-      }
     } else {
       console.log('[Auth] Firestore: document deja existent pentru', user.uid);
     }
