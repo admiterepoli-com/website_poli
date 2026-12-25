@@ -10,7 +10,6 @@ import type { BillingId, FixedTermBillingId } from '../src/types/firestore.ts';
 
 type StoredDate = Date | { toDate(): Date };
 
-/** Shape of a `users/{uid}` document read from Firestore during Gumroad migration. */
 export interface GumroadUserDoc {
   status?: string;
   billing?: BillingId;
@@ -31,16 +30,13 @@ export interface GumroadUserDoc {
   [key: string]: unknown;
 }
 
-/** Planned Firestore update for a single migrated `users/{uid}` document. */
 export interface UserMigrationPlan {
-  /** Fields to set on `users/{uid}`. */
   set: {
     billing?: BillingId;
     status?: 'pending_cancellation';
     accessUntil?: Date;
     purchasedSimulations?: string[];
   };
-  /** Legacy field names to delete from `users/{uid}`. */
   deleteFields: string[];
 }
 
@@ -123,10 +119,6 @@ function planAccess(doc: GumroadUserDoc): UserMigrationPlan['set'] {
   return billing ? { billing } : {};
 }
 
-/**
- * Maps a single Gumroad-era `users/{uid}` document to its Stripe-era fields and deleted legacy
- * fields, or returns `null` when the document carries no Gumroad data.
- */
 export function planGumroadUserMigration(doc: GumroadUserDoc): UserMigrationPlan | null {
   const deleteFields = LEGACY_FIELDS.filter((field) => field in doc);
   if (deleteFields.length === 0) return null;

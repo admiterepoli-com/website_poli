@@ -53,6 +53,17 @@ async function seedEmulatedUserDoc(uid: string, fields: Record<string, Firestore
   if (!res.ok) throw new Error(`Firestore emulator seed failed (${res.status}): ${await res.text()}`);
 }
 
+async function deleteEmulatedUserDoc(uid: string): Promise<void> {
+  const { firestore } = readEmulatorPorts();
+  await fetch(
+    `http://127.0.0.1:${firestore}/v1/projects/${BENCH_PROJECT_ID}/databases/${BENCH_DATABASE_ID}/documents/users/${uid}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer owner' },
+    },
+  );
+}
+
 function runMigrationScript(extraArgs: readonly string[] = []): string {
   const { firestore } = readEmulatorPorts();
   return execFileSync('node', ['scripts/migrate-gumroad-users.ts', ...extraArgs], {
@@ -165,13 +176,11 @@ test('seeded Gumroad-era users keep their plan and simulations on /profil and /s
     }),
   ]);
 
-  // Dry run prints changes and leaves Firestore untouched.
   const dryRunOutput = runMigrationScript(['--dry-run']);
   expect(dryRunOutput.length).toBeGreaterThan(0);
   const beforeRealRun = await getEmulatedUserDoc(admitereUid);
   expect(beforeRealRun?.fields?.['gumroadProduct']?.stringValue).toBe('student-plus-admitere');
 
-  // First real run migrates all three documents.
   runMigrationScript();
 
   const [admitereAfter1, monthlyAfter1, simAfter1] = await Promise.all([
@@ -195,7 +204,6 @@ test('seeded Gumroad-era users keep their plan and simulations on /profil and /s
   ]);
   expect(hasNoGumroadFields(simAfter1)).toBe(true);
 
-  // Running the migration a second time changes nothing more.
   runMigrationScript();
 
   const [admitereAfter2, monthlyAfter2, simAfter2] = await Promise.all([
@@ -207,7 +215,6 @@ test('seeded Gumroad-era users keep their plan and simulations on /profil and /s
   expect(monthlyAfter2?.fields).toEqual(monthlyAfter1?.fields);
   expect(simAfter2?.fields).toEqual(simAfter1?.fields);
 
-  // Fixed-term Admitere buyer sees their plan on /profil and unlocked simulations on /simulari.
   const admitereCtx = await browser.newContext();
   try {
     await withSignedInPage(admitereCtx, admitereEmail, async (page) => {
@@ -225,7 +232,6 @@ test('seeded Gumroad-era users keep their plan and simulations on /profil and /s
     await admitereCtx.close();
   }
 
-  // Migrated monthly subscriber sees Student Plus · Lunar with Pending cancellation on /profil.
   const monthlyCtx = await browser.newContext();
   try {
     await withSignedInPage(monthlyCtx, monthlyEmail, async (page) => {
@@ -239,7 +245,6 @@ test('seeded Gumroad-era users keep their plan and simulations on /profil and /s
     await monthlyCtx.close();
   }
 
-  // Simulation-only buyer stays Standard on /profil and keeps Simulare #3 unlocked on /simulari.
   const simCtx = await browser.newContext();
   try {
     await withSignedInPage(simCtx, simEmail, async (page) => {
@@ -287,4 +292,61 @@ test('a migrated monthly user becomes Free after their accessUntil once the sche
   await signInOnPage(page, email);
   await page.goto('/profil');
   await expect(page.locator('#profile-plan-content')).toContainText('Standard', { timeout: 15_000 });
+});
+
+test('migration script refuses paid accounts with unknown access end while still migrating valid accounts', async () => {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const brokenEmail = `bench-gumroad-broken-${suffix}@example.com`;
+  const quarterlyEmail = `bench-gumroad-quarterly-${suffix}@example.com`;
+
+  const [brokenUid, quarterlyUid] = await Promise.all([
+    createAuthUser(brokenEmail),
+    createAuthUser(quarterlyEmail),
+  ]);
+
+  const paidAt = new Date('2026-04-10T10:00:00.000Z').toISOString();
+  await Promise.all([
+    seedEmulatedUserDoc(brokenUid, {
+      email: { stringValue: brokenEmail },
+      status: { stringValue: 'paid' },
+      gumroadSaleId: { stringValue: 'sale-broken' },
+      gumroadProduct: { stringValue: 'student-plus-lunar' },
+      gumroadSubscriptionId: { stringValue: 'sub-broken' },
+    }),
+    seedEmulatedUserDoc(quarterlyUid, {
+      email: { stringValue: quarterlyEmail },
+      status: { stringValue: 'paid' },
+      gumroadSaleId: { stringValue: 'sale-quarterly' },
+      gumroadProduct: { stringValue: 'student-plus' },
+      gumroadSubscriptionId: { stringValue: 'sub-quarterly' },
+      paidAt: { timestampValue: paidAt },
+    }),
+  ]);
+
+  try {
+    let exitError: unknown;
+    try {
+      runMigrationScript();
+    } catch (error) {
+      exitError = error;
+    }
+    expect(exitError).toBeDefined();
+
+    const [brokenAfter, quarterlyAfter] = await Promise.all([
+      getEmulatedUserDoc(brokenUid),
+      getEmulatedUserDoc(quarterlyUid),
+    ]);
+
+    expect(brokenAfter?.fields?.['gumroadProduct']?.stringValue).toBe('student-plus-lunar');
+    expect(brokenAfter?.fields?.['billing']).toBeUndefined();
+
+    expect(quarterlyAfter?.fields?.['billing']?.stringValue).toBe('monthly');
+    expect(quarterlyAfter?.fields?.['status']?.stringValue).toBe('pending_cancellation');
+    expect(new Date(quarterlyAfter?.fields?.['accessUntil']?.timestampValue ?? '').toISOString()).toBe(
+      '2026-07-10T10:00:00.000Z',
+    );
+    expect(hasNoGumroadFields(quarterlyAfter)).toBe(true);
+  } finally {
+    await deleteEmulatedUserDoc(brokenUid);
+  }
 });

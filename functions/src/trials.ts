@@ -1,4 +1,3 @@
-// Scheduled job that moves accounts to "free" after their access end.
 import { FieldValue, Timestamp, type UpdateData } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 

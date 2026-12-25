@@ -1,6 +1,3 @@
-/**
- * Creates the `users/{uid}` document on the first sign-in.
- */
 import type { User } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp, type FieldValue } from 'firebase/firestore';
 

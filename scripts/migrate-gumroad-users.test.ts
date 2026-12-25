@@ -253,6 +253,162 @@ describe('planGumroadUserMigration', () => {
     expect(planGumroadUserMigration(freeDoc)).toBeNull();
     expect(planGumroadUserMigration(stripePaidDoc)).toBeNull();
   });
+
+  it('migrates a 3-month subscriber (student-plus) as monthly with accessUntil = paidAt + 3 months', () => {
+    for (const product of ['student-plus', 'admiterepoli/student-plus']) {
+      const doc: GumroadUserDoc = {
+        email: 'quarterly@example.com',
+        status: 'paid',
+        gumroadSaleId: 'sale-q-1',
+        gumroadProduct: product,
+        gumroadSubscriptionId: 'sub-q-1',
+        paidAt: fakeTimestamp('2026-03-10T12:00:00Z'),
+      };
+
+      const plan = planGumroadUserMigration(doc);
+      expect(plan).not.toBeNull();
+      expect(plan?.set.billing).toBe('monthly');
+      expect(plan?.set.status).toBe('pending_cancellation');
+      expect(plan?.set.accessUntil?.toISOString()).toBe('2026-06-10T12:00:00.000Z');
+      expect(plan?.deleteFields).toEqual(
+        expect.arrayContaining(['gumroadSaleId', 'gumroadProduct', 'gumroadSubscriptionId']),
+      );
+
+      const after = applyPlan(doc, plan);
+      expect(planGumroadUserMigration(after)).toBeNull();
+    }
+  });
+
+  it('clamps month-end dates when computing subscription accessUntil', () => {
+    const jan31Monthly = planGumroadUserMigration({
+      status: 'paid',
+      gumroadProduct: 'student-plus-lunar',
+      gumroadSubscriptionId: 'sub-jan31',
+      paidAt: new Date('2026-01-31T10:00:00Z'),
+    });
+    expect(jan31Monthly?.set.accessUntil?.toISOString()).toBe('2026-02-28T10:00:00.000Z');
+
+    const nov30Quarterly = planGumroadUserMigration({
+      status: 'paid',
+      gumroadProduct: 'student-plus',
+      gumroadSubscriptionId: 'sub-nov30',
+      paidAt: new Date('2025-11-30T10:00:00Z'),
+    });
+    expect(nov30Quarterly?.set.accessUntil?.toISOString()).toBe('2026-02-28T10:00:00.000Z');
+  });
+
+  it('falls back to paidAt when a pending_cancellation subscriber has no valid pendingCancellationAt', () => {
+    const missingDate = planGumroadUserMigration({
+      status: 'pending_cancellation',
+      gumroadProduct: 'student-plus-lunar',
+      gumroadSubscriptionId: 'sub-pend-2',
+      paidAt: fakeTimestamp('2026-04-05T10:00:00Z'),
+      pendingCancellationAt: null,
+    });
+    expect(missingDate?.set.accessUntil?.toISOString()).toBe('2026-05-05T10:00:00.000Z');
+
+    const invalidDate = planGumroadUserMigration({
+      status: 'pending_cancellation',
+      gumroadProduct: 'student-plus',
+      gumroadSubscriptionId: 'sub-pend-3',
+      paidAt: fakeTimestamp('2026-04-05T10:00:00Z'),
+      pendingCancellationAt: 'not-a-date',
+    });
+    expect(invalidDate?.set.accessUntil?.toISOString()).toBe('2026-07-05T10:00:00.000Z');
+  });
+
+  it('recovers the underlying plan when a simulation purchase overwrote gumroadProduct', () => {
+    const afterMonthly = planGumroadUserMigration({
+      status: 'paid',
+      gumroadProduct: 'admiterepoli/simulare_09_05',
+      gumroadSubscriptionId: 'sub-after-sim',
+      paidAt: fakeTimestamp('2026-04-01T09:00:00Z'),
+      purchasedSimulations: ['admiterepoli/simulare_09_05'],
+    });
+    expect(afterMonthly?.set.billing).toBe('monthly');
+    expect(afterMonthly?.set.status).toBe('pending_cancellation');
+    expect(afterMonthly?.set.accessUntil?.toISOString()).toBe('2026-05-01T09:00:00.000Z');
+    expect(afterMonthly?.set.purchasedSimulations).toEqual(['simulare_09_05']);
+
+    const afterPreadmitere = planGumroadUserMigration({
+      status: 'paid',
+      gumroadProduct: 'simulare_09_05',
+      gumroadSubscriptionId: null,
+      accessUntil: fakeTimestamp('2027-04-05T20:59:59Z'),
+      purchasedSimulations: ['simulare_09_05'],
+    });
+    expect(afterPreadmitere?.set.billing).toBe('preadmitere');
+    expect(afterPreadmitere?.set.status).toBeUndefined();
+
+    const afterAdmitere = planGumroadUserMigration({
+      status: 'paid',
+      gumroadProduct: 'simulare-21-07',
+      gumroadSubscriptionId: null,
+      accessUntil: fakeTimestamp('2027-07-31T20:59:59Z'),
+      purchasedSimulations: ['simulare-21-07'],
+    });
+    expect(afterAdmitere?.set.billing).toBe('admitere');
+    expect(afterAdmitere?.set.status).toBeUndefined();
+  });
+
+  it('keeps an existing Stripe billing plan and only deletes leftover legacy fields', () => {
+    const doc: GumroadUserDoc = {
+      status: 'paid',
+      billing: 'admitere',
+      stripeCustomerId: 'cus_123',
+      gumroadSaleId: 'old-sale',
+      gumroadProduct: 'student-plus-lunar',
+      subscriptionEndedAt: '2026-01-01T00:00:00Z',
+      subscriptionEndedReason: 'cancelled',
+    };
+
+    const plan = planGumroadUserMigration(doc);
+    expect(plan).not.toBeNull();
+    expect(plan?.set).toEqual({});
+    expect(plan?.deleteFields).toEqual(
+      expect.arrayContaining([
+        'gumroadSaleId',
+        'gumroadProduct',
+        'subscriptionEndedAt',
+        'subscriptionEndedReason',
+      ]),
+    );
+  });
+
+  it('refuses paid accounts whose access end cannot be worked out', () => {
+    expect(() =>
+      planGumroadUserMigration({
+        status: 'paid',
+        gumroadProduct: 'student-plus-lunar',
+        gumroadSubscriptionId: 'sub-no-paid-at',
+      }),
+    ).toThrow(/paidAt/);
+
+    expect(() =>
+      planGumroadUserMigration({
+        status: 'pending_cancellation',
+        gumroadProduct: 'student-plus-lunar',
+        gumroadSubscriptionId: 'sub-pending-no-dates',
+        pendingCancellationAt: 'invalid-date',
+      }),
+    ).toThrow(/paidAt/);
+
+    expect(() =>
+      planGumroadUserMigration({
+        status: 'paid',
+        gumroadProduct: 'student-plus-preadmitere',
+        gumroadSubscriptionId: null,
+      }),
+    ).toThrow(/accessUntil/);
+
+    expect(() =>
+      planGumroadUserMigration({
+        status: 'paid',
+        gumroadProduct: 'simulare_09_05',
+        gumroadSaleId: 'sale-no-end',
+      }),
+    ).toThrow(/accessUntil/);
+  });
 });
 
 describe('Gumroad removal across the codebase', () => {
