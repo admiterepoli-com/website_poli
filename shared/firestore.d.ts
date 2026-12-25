@@ -64,6 +64,10 @@ export interface UserDoc<Timestamp = unknown> {
   gumroadProduct?: string | null;
   /** `null` for one-time fixed-term plans; set for the monthly subscription. */
   gumroadSubscriptionId?: string | null;
+  /** Billing option bought via Stripe (`monthly`, `preadmitere`, or `admitere`). */
+  billing?: BillingId;
+  /** Stripe Customer id created for this account and reused across checkouts. */
+  stripeCustomerId?: string;
   paidAt?: Timestamp;
   /** End of a fixed-term plan (preadmitere / admitere). Absent for subscriptions. */
   accessUntil?: Timestamp;

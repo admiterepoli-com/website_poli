@@ -2,6 +2,7 @@
  * Pure helpers of the profile page (from legacy `profile.js`). No DOM and no Firebase, so the unit
  * tests load them in plain Node.
  */
+import type { UserDoc } from '../../types/firestore';
 
 /** Escapes text for use inside HTML markup and attribute values (legacy `escHtml`). */
 export function escHtml(value: unknown): string {
@@ -52,4 +53,9 @@ export function paidPlanOf(product: string): PaidPlan {
   if (product.includes('lunar')) return 'monthly';
   if (product.includes('student-plus')) return 'legacy-3m';
   return 'monthly';
+}
+
+export function paidPlanOfUser(userData: Pick<UserDoc, 'billing' | 'gumroadProduct'>): PaidPlan {
+  void userData;
+  throw new Error('not implemented');
 }
