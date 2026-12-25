@@ -13,7 +13,6 @@ import type { UserDoc } from '../../types/firestore';
 import { hasSimulationAccess } from './access';
 import { db } from './app';
 import { waitForCheckoutCompletion } from './checkout-wait';
-import { STUDENT_PLUS_URL } from '../../data/offers';
 import { errorInfo } from './errors';
 import {
   BUY_SIMULATION_ATTR,
@@ -21,6 +20,7 @@ import {
   isSoldSeparately,
   takeCheckoutReturn,
 } from './simulation-checkout';
+import { buyStudentPlus } from './student-plus-checkout';
 import { watchUserDoc } from './user-doc';
 
 /* Deblocare automată la ora de start, fără refresh manual. Un singur timer activ
@@ -74,10 +74,14 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
   const simLabel = window.simulationLabel ?? 'Această simulare';
   const isSold = decideExamGateBuyAction(window.simulationPrice ?? null) === 'buy-simulation';
 
+  function studentPlusButton(label: string, className: string): string {
+    return `<button class="${className}" data-buy-student-plus>${label}</button>`;
+  }
+
   function buyButton(label: string, className = 'exam-gate-btn'): string {
     return isSold
       ? `<button class="${className}" ${BUY_SIMULATION_ATTR}>${label}</button>`
-      : `<a class="${className}" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">${label}</a>`;
+      : studentPlusButton(label, className);
   }
   const mainBuyButton = buyButton(isSold ? 'Cumpără acces la simulare' : 'Cumpără acces Student Plus');
 
@@ -88,6 +92,9 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
     gate.style.display = '';
     content.style.display = 'none';
     if (simId) bindSimulationBuyButton(gate, simId, user !== null);
+    gate.querySelectorAll<HTMLButtonElement>('[data-buy-student-plus]').forEach((button) => {
+      button.addEventListener('click', () => void buyStudentPlus(button, 'monthly'));
+    });
   }
 
   function showPaymentStatus(title: string, message: string): void {
@@ -167,7 +174,7 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
           <p class="exam-gate-desc">${simLabel} este inclusă în abonamentul <strong>Student Plus</strong> sau poate fi cumpărată separat, cu acces permanent.</p>
                <div class="exam-gate-actions">
                  ${mainBuyButton}
-                 ${isSold ? `<a class="exam-gate-btn exam-gate-btn-outline" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">Vezi Student Plus</a>` : ''}
+                 ${isSold ? studentPlusButton('Vezi Student Plus', 'exam-gate-btn exam-gate-btn-outline') : ''}
                </div>
         </div>`);
     }
