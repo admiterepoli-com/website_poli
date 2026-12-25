@@ -310,6 +310,10 @@ async function applyEvent(
   event: Stripe.Event,
   { db, stripe, lookupRefundedPurchase }: Pick<StripeWebhookDeps, 'db' | 'stripe' | 'lookupRefundedPurchase'>,
 ): Promise<void> {
+  if (event.type === 'charge.refunded' && !event.data.object.refunded) {
+    console.log(`[Stripe] ${event.id}: a partial refund changes nothing`);
+    return;
+  }
   const refundedPurchase =
     event.type === 'charge.refunded' ? await lookUpRefund(event.data.object, lookupRefundedPurchase) : null;
   const uid = refundedPurchase?.uid ?? eventUid(event);

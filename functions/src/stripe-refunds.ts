@@ -47,7 +47,7 @@ function isPaidAndKept(session: Stripe.Checkout.Session): boolean {
   const paymentIntent = session.payment_intent;
   if (session.payment_status !== 'paid' || !paymentIntent || typeof paymentIntent === 'string') return false;
   const charge = paymentIntent.latest_charge;
-  return charge !== null && typeof charge !== 'string' && !charge.refunded;
+  return charge != null && typeof charge !== 'string' && !charge.refunded;
 }
 
 async function findSubscriptionPurchase(
@@ -67,28 +67,46 @@ async function findSubscriptionPurchase(
   return uid && subscriptionId ? { kind: 'subscription', uid, subscriptionId } : null;
 }
 
+function isDeletedCustomer(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'resource_missing';
+}
+
+async function listCustomerSessions(
+  stripe: RefundLookupStripeClient,
+  customer: string,
+): Promise<Stripe.Checkout.Session[]> {
+  try {
+    const { data } = await stripe.checkout.sessions.list({
+      customer,
+      status: 'complete',
+      limit: 100,
+      expand: ['data.payment_intent.latest_charge'],
+    });
+    return data;
+  } catch (error) {
+    if (isDeletedCustomer(error)) return [];
+    throw error;
+  }
+}
+
 export async function findRefundedPurchase(
   stripe: RefundLookupStripeClient,
   charge: Stripe.Charge,
 ): Promise<RefundedPurchase | null> {
   const paymentIntentId = stripeId(charge.payment_intent);
+  if (!paymentIntentId) return null;
+
+  const { data } = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 });
+  const purchase = data[0] ? oneTimePurchase(data[0]) : null;
+  if (!purchase) return findSubscriptionPurchase(stripe, paymentIntentId);
+
   const customer = stripeId(charge.customer);
-  if (!paymentIntentId || !customer) return null;
+  if (!customer) return purchase;
 
-  const { data: sessions } = await stripe.checkout.sessions.list({
-    customer,
-    status: 'complete',
-    limit: 100,
-    expand: ['data.payment_intent.latest_charge'],
-  });
-  const refundedSession = sessions.find((session) => stripeId(session.payment_intent) === paymentIntentId);
-  if (!refundedSession) return findSubscriptionPurchase(stripe, paymentIntentId);
-
-  const purchase = oneTimePurchase(refundedSession);
-  if (!purchase) return null;
-  const isStillPaidFor = sessions.some(
+  const customerSessions = await listCustomerSessions(stripe, customer);
+  const isStillPaidFor = customerSessions.some(
     (session) =>
-      session !== refundedSession &&
+      stripeId(session.payment_intent) !== paymentIntentId &&
       isPaidAndKept(session) &&
       isSamePurchase(purchase, oneTimePurchase(session)),
   );
