@@ -12,15 +12,10 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { auth, db } from './app';
 import { hasStudentPlus } from './access';
-import { clearError, closeModal, showPlanError, showStep } from './modal';
+import { clearError, closeModal, openModal, showPlanError, showStep } from './modal';
 import { STUDENT_PLUS_OFFERS } from '../../data/offers';
-import { checkoutErrorMessage, errorInfo } from './errors';
-
-/* ── Preţuri şi linkuri Gumroad ───────────────────────────────── */
-
-// The prices and Gumroad products live in `src/data/offers.ts`, which `./modal` also reads.
-export { STANDARD_PLAN_PRICE, STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
-export type { StudentPlusOffer } from '../../data/offers';
+import { errorInfo } from './errors';
+import { startStudentPlusCheckout } from './student-plus-checkout';
 
 function isBillingId(value: string | undefined): value is BillingId {
   return value !== undefined && Object.hasOwn(STUDENT_PLUS_OFFERS, value);
@@ -196,25 +191,23 @@ export function bindPlanPicker(): void {
       console.warn('[Auth] auth.currentUser este null la selectarea planului');
     }
 
-    if (plan === 'student-plus' && user) {
-      try {
-        const { startCheckout } = await import('./checkout');
-        await startCheckout(billing);
-      } catch (e) {
-        console.error('[Auth] Checkout-ul nu s-a deschis:', e);
-        showPlanError(checkoutErrorMessage(e));
-        selectBtn.disabled = false;
-        return;
-      }
-    }
+    const outcome =
+      plan === 'student-plus' ? await startStudentPlusCheckout(billing, { onError: showPlanError }) : null;
 
     selectBtn.disabled = false;
-    closeModal();
+    if (outcome === null || outcome === 'redirected') closeModal();
   });
 }
 
-/** Opens the modal directly on the plan step. Exposed as `window.openUpgradeModal` (ex: exercitii-video). */
+/**
+ * Opens the modal on the plan step, or on the sign-in step for a signed-out visitor. Exposed as
+ * `window.openUpgradeModal` (ex: simulari).
+ */
 export function openUpgradeModal(): void {
+  if (!auth.currentUser) {
+    openModal();
+    return;
+  }
   // Resetează la monthly și pre-selectează Student Plus
   currentBilling = 'monthly';
   document.querySelectorAll<HTMLElement>('.plan-toggle-btn').forEach((b) => {

@@ -1,5 +1,6 @@
 import type { CheckoutSessionInput, CheckoutSessionResult } from '../../../shared/checkout';
 import type { BillingId } from '../../types/firestore';
+import { checkoutErrorMessage } from './errors';
 
 export interface CheckoutFlowDeps {
   isSignedIn: () => boolean;
@@ -16,7 +17,17 @@ export async function runCheckoutFlow(
   billing: BillingId,
   deps: CheckoutFlowDeps,
 ): Promise<CheckoutFlowOutcome> {
-  void billing;
-  void deps;
-  throw new Error('not implemented');
+  if (!deps.isSignedIn()) {
+    deps.openSignIn();
+    return 'signed-out';
+  }
+  try {
+    const { url } = await deps.createSession({ billing, cancelPath: deps.getCancelPath() });
+    deps.redirect(url);
+    return 'redirected';
+  } catch (e) {
+    console.error('[Checkout] Pagina de plată nu s-a deschis:', e);
+    deps.onError(checkoutErrorMessage(e));
+    return 'error';
+  }
 }
