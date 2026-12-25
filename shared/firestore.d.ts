@@ -40,6 +40,9 @@ export type PlanId = 'standard' | 'student-plus';
 /** Billing option chosen in the plan picker (`data-billing`). */
 export type BillingId = 'monthly' | 'preadmitere' | 'admitere';
 
+/** The billing options paid once, with access until a fixed date. */
+export type FixedTermBillingId = Exclude<BillingId, 'monthly'>;
+
 /**
  * Identifier of a paid simulation. It equals the Gumroad product permalink and
  * is what `purchasedSimulations` contains. Note the two historical spellings.
