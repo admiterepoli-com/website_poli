@@ -2,9 +2,11 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
+import type { SimulationId } from '../../shared/checkout.js';
 import type { FixedTermBillingId, UserDoc } from '../../shared/firestore.js';
 import { siteFirestore } from './firebase.js';
 import { FIXED_TERM_ACCESS_ENDS, isFixedTermBilling } from './fixed-term-plans.js';
+import { isSimulationId } from './paid-simulations.js';
 import { stripeClient, stripeSecretKey, stripeWebhookSecret } from './stripe.js';
 
 export interface FixedTermPlanWrite {
@@ -118,6 +120,14 @@ function planFixedTermPurchase(
   return { status: 'paid', billing, accessUntil, paidAt };
 }
 
+function planSimulationPurchase(
+  simulationId: SimulationId,
+  currentUser: UserLookup,
+): SimulationPurchaseWrite | null {
+  if (currentUser?.purchasedSimulations?.includes(simulationId)) return null;
+  return { purchasedSimulations: FieldValue.arrayUnion(simulationId) };
+}
+
 function subscriptionPlanWrite(
   subscription: Stripe.Subscription,
 ): SubscriptionPlanWrite | SubscriptionEndedWrite | null {
@@ -181,6 +191,8 @@ function planUserWrite(
   }
   const session = paidCheckoutSession(event);
   if (!session) return null;
+  const simulationId = session.metadata?.['simulationId'];
+  if (isSimulationId(simulationId)) return planSimulationPurchase(simulationId, currentUser);
   const paidAt = Timestamp.fromMillis(event.created * 1000);
   if (subscription) return planSubscriptionPurchase(subscription, paidAt, currentUser);
   const billing = session.metadata?.['billing'];
