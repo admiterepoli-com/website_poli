@@ -34,11 +34,11 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 - `src/lib/firebase/bench.ts`: the emulator connection, compiled only into bench builds.
 - `src/bench/`: the test simulation sold only on the bench (`/simulare-test`, lookup key `simulation_test`).
 - `functions/src/paid-simulations.ts`: price, lookup key and page of each simulation the functions sell; `shared/checkout.d.ts` keeps it equal to `offers.ts`.
-- `scripts/`: Node 22 scripts (`stripe-setup.ts` creates the Stripe products and portal; `bench.ts` runs the test bench; the Gumroad migration).
+- `scripts/`: Node 22 scripts (`stripe-setup.ts` creates the Stripe products and portal; `bench.ts` runs the test bench; `migrate-gumroad-users.ts` moves Gumroad buyers onto the Stripe-era fields: the emulator by default, `--dry-run` to only print, `--project <id>` for a real project).
 
 ## Where tests go
 
-- Webhook: a pure function from a verified Stripe event and the current user document to the Firestore write, tested with `node --test` next to it (see `functions/src/gumroad.test.ts` for the style).
+- Webhook: a pure function from a verified Stripe event and the current user document to the Firestore write, tested with `node --test` next to it (see `functions/src/stripe-webhook.test.ts` for the style).
 - Checkout and portal functions: test the handler with a fake Stripe client.
 - Firestore rules: `tests/rules/`, one `describe` per collection and operation.
 - Client code: Vitest next to the module (`plans.test.ts`, `access.test.ts`).
