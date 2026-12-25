@@ -33,12 +33,34 @@ export interface SimulationPurchaseWrite {
   status?: never;
 }
 
+export interface RefundPlanWrite {
+  status: 'free';
+  refundedAt: Timestamp;
+}
+
+export interface SimulationRefundWrite {
+  purchasedSimulations: string[] | FieldValue;
+  refundedAt: Timestamp;
+  status?: never;
+}
+
 export type StripeWebhookUserWrite =
-  FixedTermPlanWrite | SubscriptionPlanWrite | SubscriptionEndedWrite | SimulationPurchaseWrite;
+  | FixedTermPlanWrite
+  | SubscriptionPlanWrite
+  | SubscriptionEndedWrite
+  | SimulationPurchaseWrite
+  | RefundPlanWrite
+  | SimulationRefundWrite;
+
+export type RefundedPurchase =
+  | { kind: 'fixed_term'; uid: string; billing: FixedTermBillingId }
+  | { kind: 'subscription'; uid: string; subscriptionId: string }
+  | { kind: 'simulation'; uid: string; simulationId: SimulationId };
 
 export interface StripeWebhookWrite {
   uid: string;
   data: StripeWebhookUserWrite;
+  cancelSubscriptionId?: string;
 }
 
 export interface StripeWebhookUserDocRef {
@@ -66,6 +88,7 @@ export interface StripeWebhookStripeClient {
   webhooks: Pick<Stripe['webhooks'], 'constructEvent'>;
   subscriptions: {
     retrieve(id: string): Promise<Stripe.Subscription>;
+    cancel?(id: string): Promise<unknown>;
   };
 }
 
@@ -73,6 +96,7 @@ export interface StripeWebhookDeps {
   db: StripeWebhookFirestore;
   stripe: StripeWebhookStripeClient;
   webhookSecret: string | undefined;
+  lookupRefundedPurchase?: (charge: Stripe.Charge) => Promise<RefundedPurchase | null>;
 }
 
 type UserLookup = UserDoc<Timestamp> | null;
@@ -203,7 +227,12 @@ export function planStripeWebhookWrite(
   event: Stripe.Event,
   currentUser: UserDoc<Timestamp> | null,
   subscription?: Stripe.Subscription,
+  refundedPurchase?: RefundedPurchase | null,
 ): StripeWebhookWrite | null {
+  if (event.type === 'charge.refunded') {
+    void refundedPurchase;
+    throw new Error('not implemented');
+  }
   const uid = eventUid(event);
   const data = uid ? planUserWrite(event, currentUser, subscription) : null;
   return uid && data ? { uid, data } : null;
@@ -226,8 +255,12 @@ function verifyEvent(
 
 async function applyEvent(
   event: Stripe.Event,
-  { db, stripe }: Pick<StripeWebhookDeps, 'db' | 'stripe'>,
+  { db, stripe, lookupRefundedPurchase }: Pick<StripeWebhookDeps, 'db' | 'stripe' | 'lookupRefundedPurchase'>,
 ): Promise<void> {
+  if (event.type === 'charge.refunded') {
+    void lookupRefundedPurchase;
+    throw new Error('not implemented');
+  }
   const uid = eventUid(event);
   if (!uid) {
     if (paidCheckoutSession(event)) {
@@ -253,7 +286,7 @@ async function applyEvent(
 export async function handleStripeWebhook(
   req: StripeWebhookRequest,
   res: StripeWebhookResponse,
-  { db, stripe, webhookSecret }: StripeWebhookDeps,
+  { db, stripe, webhookSecret, lookupRefundedPurchase }: StripeWebhookDeps,
 ): Promise<void> {
   if (req.method !== 'POST') {
     res.status(405).send('Method Not Allowed');
@@ -272,7 +305,11 @@ export async function handleStripeWebhook(
   }
 
   try {
-    await applyEvent(event, { db, stripe });
+    await applyEvent(event, {
+      db,
+      stripe,
+      ...(lookupRefundedPurchase && { lookupRefundedPurchase }),
+    });
     res.status(200).send('OK');
   } catch (error) {
     console.error(`[Stripe] ${event.id} failed:`, error);
