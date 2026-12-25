@@ -13,7 +13,6 @@ const createCheckoutSession = httpsCallable<CheckoutSessionInput, CheckoutSessio
   'createCheckoutSession',
 );
 
-/** Sends the signed-in buyer to Stripe Checkout. Cancelling there brings them back to this page. */
 export async function startCheckout(billing: BillingId): Promise<void> {
   const cancelPath = window.location.pathname + window.location.search;
   const { data } = await createCheckoutSession({ billing, cancelPath });

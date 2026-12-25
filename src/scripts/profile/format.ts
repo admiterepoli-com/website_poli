@@ -46,7 +46,6 @@ export function formatRoDate(date: Date): string {
 /** Which Student Plus plan a paid account has. `legacy-3m` was sold only on Gumroad. */
 export type PaidPlan = BillingId | 'legacy-3m';
 
-/** The plan sold as a Gumroad product permalink. */
 export function paidPlanOf(product: string): PaidPlan {
   // Ordinea contează: „student-plus-preadmitere” conţine şi „admitere”.
   if (product.includes('preadmitere')) return 'preadmitere';

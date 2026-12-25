@@ -43,7 +43,6 @@ function isBillingId(value: string | undefined): value is BillingId {
   return value === 'monthly' || value === 'preadmitere' || value === 'admitere';
 }
 
-/** Stands in for the plan card after Checkout, without buy buttons, so nobody pays twice. */
 export function renderCheckoutMessage(message: string): void {
   const container = document.getElementById('profile-plan-content');
   if (!container) return;
@@ -124,7 +123,11 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
             ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${userData.pendingCancellationAt ? formatRoDate(new Date(userData.pendingCancellationAt)) : 'data din emailul Gumroad'}</strong>. Accesul rămâne activ până atunci.</p>`
             : `<a class="profile-btn-secondary" href="${manageUrl}" target="_blank" rel="noopener noreferrer">Gestionează abonamentul</a>`
         }
-        <p class="profile-muted" style="margin-top:0.5rem">Pentru refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>
+        ${
+          userData.billing
+            ? ''
+            : `<p class="profile-muted" style="margin-top:0.5rem">Pentru refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>`
+        }
       `
           : `
         <p class="profile-label">Plată unică</p>
@@ -134,7 +137,7 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
             : 'Ai acces complet pe perioada planului cumpărat.'
         } Nu se reînnoiește automat.</p>
         ${
-          isFixedTerm
+          userData.billing
             ? ''
             : `<p class="profile-muted" style="margin-top:0.5rem">Dacă dorești un refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>`
         }

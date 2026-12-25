@@ -10,7 +10,6 @@ export interface WaitForCheckoutOptions<Timestamp = unknown> {
   timeoutMs?: number;
 }
 
-/** Watches the account until the purchase shows or the time runs out. Returns a function that stops it. */
 export function waitForCheckoutCompletion<Timestamp = unknown>({
   subscribe,
   onPaid,

@@ -179,7 +179,6 @@ export function clearError(panelId: AuthPanelId): void {
   el.style.borderColor = '';
 }
 
-/** The plan step's error box is created on first use, so the injected markup keeps its parity. */
 export function showPlanError(message: string): void {
   if (!document.getElementById('auth-error-plan')) {
     const box = document.createElement('div');

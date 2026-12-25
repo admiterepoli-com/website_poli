@@ -6,7 +6,6 @@
  * package deploys on its own and cannot import from the site.
  */
 
-/** Message for a buyer whose Checkout could not be opened. */
 export function checkoutErrorMessage(e: unknown): string {
   return errorInfo(e).code === 'functions/failed-precondition'
     ? 'Ai deja un plan Student Plus activ.'

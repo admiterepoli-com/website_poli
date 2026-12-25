@@ -1,7 +1,8 @@
 /**
  * Plans: the pricing buttons of the landing page and the plan picker (step 2 of the auth modal).
- * Extracted from `legacy/firebase-auth.js` (issue #22). Labels, class names, the Gumroad targets and
- * the fields written to Firestore are unchanged.
+ * Extracted from `legacy/firebase-auth.js` (issue #22). Labels, class names and the
+ * fields written to Firestore are unchanged. Preadmitere and Admitere open Stripe Checkout; Lunar opens
+ * Gumroad.
  *
  * The plan picker markup is injected by `./modal`; this module only binds it and keeps the billing
  * toggle state (Lunar / Preadmitere / Admitere).
