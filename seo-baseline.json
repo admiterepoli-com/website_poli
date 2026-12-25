@@ -2916,7 +2916,7 @@
     "h3: Plata",
     "h3: Durata și reînnoirea",
     "h3: Anulare",
-    "h3: Rambursare",
+    "h3: Dreptul de retragere și rambursări",
     "h2: 6. Cookie-uri și date de analiză",
     "h3: Stocare strict necesară (fără consimțământ)",
     "h3: Stocare analitică (necesită consimțământul tău explicit)",
@@ -2941,7 +2941,7 @@
    "externalLinks": [
     "https://chat.whatsapp.com/Fc7xjNckFGYBE9E16xsZ1D",
     "https://ec.europa.eu/consumers/odr",
-    "https://gumroad.com/terms",
+    "https://stripe.com/legal/consumer",
     "https://www.anpc.go.ro",
     "https://www.instagram.com/admitere.poli?igsh=MTMzNjNjMHoyZDIyZQ%3D%3D&utm_source=qr",
     "mailto:admiterepoli@gmail.com"
@@ -2951,8 +2951,8 @@
     "images/whatsapp.svg | ",
     "images/instagram.svg | "
    ],
-   "textWords": 1014,
-   "textHash": "cb754a371d1632cf"
+   "textWords": 1081,
+   "textHash": "6080530fe05adf1b"
   }
  },
  "files": {

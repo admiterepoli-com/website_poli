@@ -2,7 +2,7 @@
 /**
  * Ported from legacy/termeni-si-conditii.html on LegalLayout: the layout renders the
  * wrapper, the h1 and the date line; the `.legal-section` blocks are copied
- * as they are. The legacy page has no inline <style> and no inline script
+ * as they are, except the payment passages (docs/adr/0004-legal-text-names-stripe.md). The legacy page has no inline <style> and no inline script
  * besides analytics.
  */
 import LegalLayout from '../layouts/LegalLayout.astro';
@@ -67,8 +67,8 @@ import LegalLayout from '../layouts/LegalLayout.astro';
                     <h2>5. Abonamentul Student Plus — plată, anulare, rambursare</h2>
 
                     <h3>Plata</h3>
-                    <p>Plățile pentru abonamentul Student Plus sunt procesate prin <strong>Gumroad</strong>, un procesator de plăți terț. Prin efectuarea plății, ești de acord și cu <a href="https://gumroad.com/terms" target="_blank" rel="noopener">Termenii Gumroad</a>. Nu stocăm datele cardului tău — acestea sunt gestionate exclusiv de Gumroad.</p>
-                    <p>Prețurile afișate pe site (92 RON/lună, 345 RON, 480 RON) includ TVA pentru cumpărătorii din România. TVA-ul este calculat și colectat de Gumroad și apare separat la plată; pentru cumpărătorii din alte țări, totalul final poate diferi în funcție de cota TVA locală.</p>
+                    <p>Plățile pentru Student Plus și pentru simulările cumpărate separat sunt procesate prin <strong>Stripe</strong>, un procesator de plăți terț. Prin efectuarea plății, ești de acord și cu <a href="https://stripe.com/legal/consumer" target="_blank" rel="noopener">Termenii Stripe</a>. Nu stocăm datele cardului tău — acestea sunt gestionate exclusiv de Stripe.</p>
+                    <p>Prețurile afișate pe site (92 RON/lună, 345 RON, 480 RON) includ TVA și sunt sumele finale pe care le plătești pe pagina de plată.</p>
 
                     <h3>Durata și reînnoirea</h3>
                     <p>Student Plus este disponibil în trei variante, conform opțiunii selectate la cumpărare:</p>
@@ -80,11 +80,11 @@ import LegalLayout from '../layouts/LegalLayout.astro';
                     <p>La variantele cu plată unică, accesul premium expiră automat la data indicată.</p>
 
                     <h3>Anulare</h3>
-                    <p>Poți solicita anularea abonamentului oricând, contactând echipa la <a href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>. Accesul premium rămâne activ până la expirarea perioadei plătite.</p>
+                    <p>Poți anula abonamentul lunar oricând, din pagina <strong>Profil</strong>, prin butonul de gestionare a abonamentului. După anulare, abonamentul nu se mai reînnoiește, iar accesul premium rămâne activ până la sfârșitul lunii deja plătite. Variantele cu plată unică nu se anulează; ele expiră automat la data indicată.</p>
 
-                    <h3>Rambursare</h3>
-                    <p>Rambursările pot fi solicitate în termen de <strong>14 zile calendaristice</strong> de la data plății, în conformitate cu dreptul de retragere prevăzut de <em>OUG 34/2014</em> privind contractele încheiate la distanță. Cererile de rambursare se trimit la <a href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a> cu subiectul „Rambursare" și ID-ul tranzacției.</p>
-                    <p>Nu se acordă rambursări parțiale pentru perioadele utilizate parțial după expirarea celor 14 zile.</p>
+                    <h3>Dreptul de retragere și rambursări</h3>
+                    <p>Student Plus și simulările sunt conținut digital, iar accesul începe imediat după plată. Înainte de a plăti, pe pagina de plată, îți exprimi acordul expres ca accesul să înceapă imediat și confirmi că, prin aceasta, îți pierzi dreptul de retragere de 14 zile, conform art. 16 lit. m) din <em>OUG 34/2014</em> privind drepturile consumatorilor.</p>
+                    <p>Prin urmare, plățile nu se rambursează după ce accesul a început, iar perioadele folosite parțial nu se rambursează. Dacă ai fost taxat greșit (de exemplu, de două ori pentru aceeași plată), scrie-ne la <a href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a> cu subiectul „Rambursare” și îți returnăm suma în întregime. O plată rambursată încheie imediat accesul pe care l-a plătit.</p>
                 </div>
 
                 <div class="legal-section">
@@ -136,7 +136,7 @@ import LegalLayout from '../layouts/LegalLayout.astro';
                     <ul>
                         <li>Nu garantăm că informațiile sunt complete, actualizate sau lipsite de erori</li>
                         <li>Nu suntem responsabili pentru deciziile luate pe baza conținutului platformei</li>
-                        <li>Nu suntem responsabili pentru întreruperi ale serviciului cauzate de terți (Firebase, Gumroad, GitHub Pages)</li>
+                        <li>Nu suntem responsabili pentru întreruperi ale serviciului cauzate de terți (Firebase, Stripe, GitHub Pages)</li>
                         <li>Rezultatele la examen depind de pregătirea individuală și nu pot fi garantate de platformă</li>
                     </ul>
                     <p>Responsabilitatea noastră cumulată nu poate depăși suma plătită de tine pentru abonament în ultimele 3 luni.</p>
