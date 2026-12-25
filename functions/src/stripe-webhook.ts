@@ -75,7 +75,6 @@ function paidCheckoutSession(event: Stripe.Event): Stripe.Checkout.Session | nul
   return session.payment_status === 'paid' ? session : null;
 }
 
-/** The subscription bought by the event's Checkout Session, or null when it bought something else. */
 function purchasedSubscriptionId(event: Stripe.Event): string | null {
   const session = paidCheckoutSession(event);
   if (session?.metadata?.['billing'] !== 'monthly' || !session.subscription) return null;
