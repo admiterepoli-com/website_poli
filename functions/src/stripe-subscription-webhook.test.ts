@@ -27,6 +27,7 @@ function buildSubscription(options: {
   customer?: string;
   status: Stripe.Subscription.Status;
   cancelAtPeriodEnd?: boolean;
+  cancelAt?: number | null;
   currentPeriodEnd?: number;
 }): Stripe.Subscription {
   const metadata: Stripe.Metadata = {};
@@ -37,6 +38,7 @@ function buildSubscription(options: {
     customer: options.customer ?? 'cus_test_1',
     status: options.status,
     cancel_at_period_end: options.cancelAtPeriodEnd ?? false,
+    cancel_at: options.cancelAt ?? null,
     metadata,
     items: {
       object: 'list',
@@ -226,7 +228,31 @@ describe('planStripeWebhookWrite (subscriptions)', () => {
     assert.equal(write.data.accessUntil.toMillis(), PERIOD_END_1 * 1000);
   });
 
-  it('restores paid when cancellation is undone (cancel_at_period_end becomes false)', () => {
+  it('sets pending_cancellation with period end when cancel_at is set and cancel_at_period_end is false', () => {
+    const sub = buildSubscription({
+      id: 'sub_1',
+      uid: 'uid-sub',
+      status: 'active',
+      cancelAtPeriodEnd: false,
+      cancelAt: PERIOD_END_1,
+      currentPeriodEnd: PERIOD_END_1,
+    });
+    const event = buildSubscriptionEvent('customer.subscription.updated', sub);
+
+    const write = planStripeWebhookWrite(event, {
+      status: 'paid',
+      billing: 'monthly',
+      stripeSubscriptionId: 'sub_1',
+      accessUntil: Timestamp.fromMillis(PERIOD_END_1 * 1000),
+    });
+
+    assert.ok(write);
+    assert.equal(write.uid, 'uid-sub');
+    assert.equal(write.data.status, 'pending_cancellation');
+    assert.equal(write.data.accessUntil.toMillis(), PERIOD_END_1 * 1000);
+  });
+
+  it('restores paid when cancellation is undone (cancel_at_period_end false and cancel_at null)', () => {
     const sub = buildSubscription({
       id: 'sub_1',
       uid: 'uid-sub',

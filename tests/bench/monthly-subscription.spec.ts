@@ -151,7 +151,9 @@ async function completeMonthlyCheckoutWith4242(page: Page): Promise<void> {
     )
     .toBe(true);
 
-  await frame.getByRole('button', { name: /^Abonați-vă|^Subscribe|^Plătiți|^Pay/i }).click();
+  await frame
+    .getByRole('button', { name: /^Plată și abonare|^Abonați-vă|^Subscribe|^Plătiți|^Pay/i })
+    .click();
   await page.waitForURL(/\/profil/, { timeout: 45_000 });
 }
 
@@ -296,15 +298,26 @@ test('cancelling in the Customer Portal gives Pending cancellation with the righ
 
     await page.waitForURL(/^https:\/\/billing\.stripe\.com\//, { timeout: 30_000 });
 
-    const cancelButton = page
-      .getByRole('button', { name: /Cancel subscription|Cancel plan|Anulează abonamentul|Anulează planul/i })
+    const subscriptionLink = page.getByRole('link', { name: /Student Plus Lunar/ }).first();
+    await expect(subscriptionLink).toBeVisible({ timeout: 20_000 });
+    await subscriptionLink.click();
+
+    const cancelControl = page
+      .getByRole('link', {
+        name: /Anulare plan|Anulează abonamentul|Anulează planul|Cancel subscription|Cancel plan/i,
+      })
+      .or(
+        page.getByRole('button', {
+          name: /Anulare plan|Anulează abonamentul|Anulează planul|Cancel subscription|Cancel plan/i,
+        }),
+      )
       .first();
-    await expect(cancelButton).toBeVisible({ timeout: 20_000 });
-    await cancelButton.click();
+    await expect(cancelControl).toBeVisible({ timeout: 20_000 });
+    await cancelControl.click();
 
     const confirmCancelButton = page
       .getByRole('button', {
-        name: /Cancel subscription|Cancel plan|Confirm|Anulează abonamentul|Anulează planul|Confirmă/i,
+        name: /Cancel subscription|Cancel plan|Confirm|Anulare plan|Anulează abonamentul|Anulează planul|Confirmă/i,
       })
       .last();
     await expect(confirmCancelButton).toBeVisible({ timeout: 15_000 });
