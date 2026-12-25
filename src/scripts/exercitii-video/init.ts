@@ -19,15 +19,14 @@ import { renderGrids, setupTabs, type CardContext, type UserLevel } from './cata
 import { bindVideoModal, openVideoModal } from './modal';
 
 /** Current state of the page; `render()` redraws both grids from it. */
-const state: { userLevel: UserLevel; videoIds: Record<string, string>; email: string | null } = {
+const state: { userLevel: UserLevel; videoIds: Record<string, string> } = {
   userLevel: 'none',
   videoIds: {},
-  email: null,
 };
 
 function render(userLevel: UserLevel): void {
   state.userLevel = userLevel;
-  const ctx: CardContext = { userLevel, videoIds: state.videoIds, email: state.email };
+  const ctx: CardContext = { userLevel, videoIds: state.videoIds };
   renderGrids(ctx);
 }
 
@@ -109,7 +108,6 @@ export function initExercitiiVideo(): void {
       render('none');
       return;
     }
-    state.email = user.email;
     try {
       const snap = await getDoc(doc(db, 'users', user.uid));
       const status = snap.exists() ? ((snap.data() as UserDoc).status ?? null) : null;
