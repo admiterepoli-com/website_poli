@@ -184,7 +184,7 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
       }
     </div>
   `
-    : manageControl
+    : manageControl && userData.paidAt
       ? `
     <div class="profile-cancel-section">
       <p class="profile-label">Plățile tale</p>
