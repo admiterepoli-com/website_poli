@@ -13,9 +13,6 @@ import { renderAccountSection } from './account';
 import { renderCheckoutMessage, renderPlanSection } from './plan';
 import { renderResultsSection } from './results';
 
-/** After a Gumroad purchase the webhook needs a moment before the user document shows it. */
-const UPGRADE_WAIT_MS = 3000;
-
 function watchCheckout(user: User): void {
   renderCheckoutMessage('Confirmăm plata… Planul tău apare aici în câteva secunde.');
   waitForCheckoutCompletion<Timestamp>({
@@ -31,7 +28,7 @@ function watchCheckout(user: User): void {
   });
 }
 
-async function initProfilePage(user: User, isBackFromCheckout = false): Promise<void> {
+async function initProfilePage(user: User, isBackFromCheckout: boolean): Promise<void> {
   const emailHeader = document.getElementById('profile-email-header');
   if (emailHeader) emailHeader.textContent = user.email;
 
@@ -53,13 +50,7 @@ export function initProfile(): void {
       window.location.href = './';
       return;
     }
-    // Dacă userul vine înapoi de pe Gumroad, așteptăm 3s să proceseze webhookul, apoi reîncărcăm
     const params = new URLSearchParams(window.location.search);
-    if (params.has('upgraded')) {
-      history.replaceState(null, '', window.location.pathname);
-      setTimeout(() => void initProfilePage(user), UPGRADE_WAIT_MS);
-    } else {
-      void initProfilePage(user, params.get('checkout') === 'success');
-    }
+    void initProfilePage(user, params.get('checkout') === 'success');
   });
 }
