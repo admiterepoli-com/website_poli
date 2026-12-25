@@ -316,22 +316,20 @@ describe('handleCreateCheckoutSession', () => {
     assert.equal(stripe.createdSessions.length, 0);
   });
 
-  it('rejects monthly billing and simulationId with unimplemented before touching Stripe', async () => {
+  it('rejects simulationId with unimplemented before touching Stripe', async () => {
     const { deps, stripe } = makeDeps({ 'uid-free': { status: 'free', email: 'elev@example.com' } });
 
-    for (const data of [
-      { billing: 'monthly', cancelPath: '/' },
-      { simulationId: 'simulare_09_05', cancelPath: '/simulari' },
-    ]) {
-      await assert.rejects(
-        () =>
-          handleCreateCheckoutSession(
-            { auth: { uid: 'uid-free', token: { email: 'elev@example.com' } }, data },
-            deps,
-          ),
-        (err) => assertHttpsErrorCode(err, 'unimplemented'),
-      );
-    }
+    await assert.rejects(
+      () =>
+        handleCreateCheckoutSession(
+          {
+            auth: { uid: 'uid-free', token: { email: 'elev@example.com' } },
+            data: { simulationId: 'simulare_09_05', cancelPath: '/simulari' },
+          },
+          deps,
+        ),
+      (err) => assertHttpsErrorCode(err, 'unimplemented'),
+    );
     assert.equal(stripe.createdCustomers.length, 0);
     assert.equal(stripe.createdSessions.length, 0);
   });

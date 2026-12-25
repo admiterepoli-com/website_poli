@@ -8,11 +8,11 @@ import type { UserDoc } from '../../shared/firestore.js';
 import {
   handleStripeWebhook,
   planStripeWebhookWrite,
-  type FixedTermPlanWrite,
   type StripeWebhookDeps,
   type StripeWebhookFirestore,
   type StripeWebhookRequest,
   type StripeWebhookResponse,
+  type StripeWebhookUserWrite,
 } from './stripe-webhook.js';
 
 const WEBHOOK_SECRET = 'whsec_test_fixed_term_secret';
@@ -68,26 +68,23 @@ function buildUnknownEvent(): Stripe.Event {
   } as Stripe.Event;
 }
 
-function resolvePaidAt(value: FixedTermPlanWrite['paidAt'], fallback: Timestamp): Timestamp {
-  return value instanceof Timestamp ? value : fallback;
-}
-
 function applyWrite(
   current: UserDoc<Timestamp> | null,
-  write: FixedTermPlanWrite,
+  write: StripeWebhookUserWrite,
   serverNow: Timestamp,
 ): UserDoc<Timestamp> {
+  if (write.status === 'free') {
+    return { ...(current ?? {}), status: 'free' };
+  }
   return {
     ...(current ?? {}),
-    status: write.status,
-    billing: write.billing,
-    accessUntil: write.accessUntil,
-    paidAt: resolvePaidAt(write.paidAt, serverNow),
+    ...write,
+    paidAt: write.paidAt instanceof Timestamp ? write.paidAt : (current?.paidAt ?? serverNow),
   };
 }
 
 class FakeWebhookFirestore implements StripeWebhookFirestore {
-  readonly writes: Array<{ uid: string; data: FixedTermPlanWrite }> = [];
+  readonly writes: Array<{ uid: string; data: StripeWebhookUserWrite }> = [];
   readonly users: Map<string, UserDoc<Timestamp>>;
   serverTime = Timestamp.fromDate(new Date('2026-06-01T10:00:00Z'));
 
@@ -103,7 +100,7 @@ class FakeWebhookFirestore implements StripeWebhookFirestore {
           const doc = this.users.get(uid);
           return { exists: doc !== undefined, data: () => doc };
         },
-        set: async (data: FixedTermPlanWrite, options: { merge: true }) => {
+        set: async (data: StripeWebhookUserWrite, options: { merge: true }) => {
           assert.deepEqual(options, { merge: true });
           this.writes.push({ uid, data });
           const next = applyWrite(this.users.get(uid) ?? null, data, this.serverTime);
@@ -245,6 +242,7 @@ describe('planStripeWebhookWrite', () => {
     };
     const write = planStripeWebhookWrite(admitereEvent, currentUser);
     assert.ok(write);
+    assert.equal(write.data.status, 'paid');
     assert.equal(write.data.billing, 'admitere');
     assert.equal(write.data.accessUntil.toMillis(), ADMITERE_END.getTime());
   });
@@ -263,9 +261,9 @@ describe('planStripeWebhookWrite', () => {
     assert.equal(planStripeWebhookWrite(event, currentUser), null);
   });
 
-  it('ignores non-fixed-term billing metadata on checkout.session.completed', () => {
-    const monthlyEvent = buildCheckoutCompletedEvent({ uid: 'uid-m', billing: 'monthly' });
-    assert.equal(planStripeWebhookWrite(monthlyEvent, { status: 'free' }), null);
+  it('ignores unknown billing metadata on checkout.session.completed', () => {
+    const unknownEvent = buildCheckoutCompletedEvent({ uid: 'uid-u', billing: 'unknown' });
+    assert.equal(planStripeWebhookWrite(unknownEvent, { status: 'free' }), null);
   });
 });
 
