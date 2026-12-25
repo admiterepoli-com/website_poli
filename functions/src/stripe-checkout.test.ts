@@ -316,24 +316,6 @@ describe('handleCreateCheckoutSession', () => {
     assert.equal(stripe.createdSessions.length, 0);
   });
 
-  it('rejects simulationId with unimplemented before touching Stripe', async () => {
-    const { deps, stripe } = makeDeps({ 'uid-free': { status: 'free', email: 'elev@example.com' } });
-
-    await assert.rejects(
-      () =>
-        handleCreateCheckoutSession(
-          {
-            auth: { uid: 'uid-free', token: { email: 'elev@example.com' } },
-            data: { simulationId: 'simulare_09_05', cancelPath: '/simulari' },
-          },
-          deps,
-        ),
-      (err) => assertHttpsErrorCode(err, 'unimplemented'),
-    );
-    assert.equal(stripe.createdCustomers.length, 0);
-    assert.equal(stripe.createdSessions.length, 0);
-  });
-
   it('passes customer idempotency key and uid metadata, and falls back to Firestore email or omits it', async () => {
     const { deps, db, stripe } = makeDeps({
       'uid-doc-email': { status: 'free', email: 'stored@example.com' },

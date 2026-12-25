@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import Stripe from 'stripe';
 
 import type { UserDoc } from '../../shared/firestore.js';
 import {
   handleStripeWebhook,
   planStripeWebhookWrite,
-  type SimulationPurchaseWrite,
   type StripeWebhookDeps,
   type StripeWebhookFirestore,
   type StripeWebhookRequest,
   type StripeWebhookResponse,
   type StripeWebhookUserWrite,
 } from './stripe-webhook.js';
+import { applyWebhookWrite, DEFAULT_KNOWN_SIMULATION_IDS } from './stripe-webhook-test-helpers.js';
 
 const WEBHOOK_SECRET = 'whsec_test_simulation_secret';
 const stripeClient = new Stripe('sk_test_webhook_sim_unit');
@@ -49,46 +49,6 @@ function buildSimulationCheckoutEvent(options: {
   } as Stripe.Event;
 }
 
-function applySimulationField(
-  existing: readonly string[] | undefined,
-  value: SimulationPurchaseWrite['purchasedSimulations'],
-  knownSimulationIds: readonly string[],
-): string[] {
-  const current = [...(existing ?? [])];
-  if (Array.isArray(value)) return [...value];
-  assert.ok(value instanceof FieldValue, 'expected string[] or FieldValue.arrayUnion');
-  for (const id of knownSimulationIds) {
-    if (value.isEqual(FieldValue.arrayUnion(id))) {
-      return current.includes(id) ? current : [...current, id];
-    }
-  }
-  assert.fail('FieldValue did not match FieldValue.arrayUnion for any known simulation id');
-}
-
-function applyWrite(
-  current: UserDoc<Timestamp> | null,
-  write: StripeWebhookUserWrite,
-  knownSimulationIds: readonly string[],
-): UserDoc<Timestamp> {
-  if ('purchasedSimulations' in write) {
-    return {
-      ...(current ?? {}),
-      purchasedSimulations: applySimulationField(
-        current?.purchasedSimulations,
-        write.purchasedSimulations,
-        knownSimulationIds,
-      ),
-    };
-  }
-  return {
-    ...(current ?? {}),
-    status: write.status,
-    billing: write.billing,
-    accessUntil: write.accessUntil,
-    paidAt: write.paidAt,
-  };
-}
-
 class FakeWebhookFirestore implements StripeWebhookFirestore {
   readonly writes: Array<{ uid: string; data: StripeWebhookUserWrite }> = [];
   readonly users: Map<string, UserDoc<Timestamp>>;
@@ -96,7 +56,7 @@ class FakeWebhookFirestore implements StripeWebhookFirestore {
 
   constructor(
     initial: Record<string, UserDoc<Timestamp>> = {},
-    knownSimulationIds: readonly string[] = ['simulation_test', 'simulare_09_05', 'simulare-21-07'],
+    knownSimulationIds: readonly string[] = DEFAULT_KNOWN_SIMULATION_IDS,
   ) {
     this.users = new Map(Object.entries(initial));
     this.knownSimulationIds = knownSimulationIds;
@@ -113,7 +73,7 @@ class FakeWebhookFirestore implements StripeWebhookFirestore {
         set: async (data: StripeWebhookUserWrite, options: { merge: true }) => {
           assert.deepEqual(options, { merge: true });
           this.writes.push({ uid, data });
-          const next = applyWrite(this.users.get(uid) ?? null, data, this.knownSimulationIds);
+          const next = applyWebhookWrite(this.users.get(uid) ?? null, data, this.knownSimulationIds);
           this.users.set(uid, next);
         },
       }),
@@ -165,7 +125,7 @@ describe('planStripeWebhookWrite (single simulation)', () => {
     assert.equal(write.uid, 'uid-free');
     assert.deepEqual(Object.keys(write.data), ['purchasedSimulations']);
 
-    const after = applyWrite(currentUser, write.data, ['simulation_test']);
+    const after = applyWebhookWrite(currentUser, write.data, ['simulation_test']);
     assert.deepEqual(after.purchasedSimulations, ['simulation_test']);
     assert.equal(after.status, 'free');
     assert.equal(after.billing, undefined);
@@ -183,7 +143,7 @@ describe('planStripeWebhookWrite (single simulation)', () => {
     assert.ok(write);
     assert.deepEqual(Object.keys(write.data), ['purchasedSimulations']);
 
-    const after = applyWrite(currentUser, write.data, ['simulation_test', 'simulare_09_05']);
+    const after = applyWebhookWrite(currentUser, write.data, ['simulation_test', 'simulare_09_05']);
     assert.deepEqual(after.purchasedSimulations, ['simulare_09_05', 'simulation_test']);
     assert.equal(after.status, 'paid');
     assert.equal(after.billing, 'preadmitere');
@@ -195,12 +155,12 @@ describe('planStripeWebhookWrite (single simulation)', () => {
 
     const firstWrite = planStripeWebhookWrite(event, initial);
     assert.ok(firstWrite);
-    const afterFirst = applyWrite(initial, firstWrite.data, ['simulation_test']);
+    const afterFirst = applyWebhookWrite(initial, firstWrite.data, ['simulation_test']);
     assert.deepEqual(afterFirst.purchasedSimulations, ['simulation_test']);
 
     const secondWrite = planStripeWebhookWrite(event, afterFirst);
     const afterSecond = secondWrite
-      ? applyWrite(afterFirst, secondWrite.data, ['simulation_test'])
+      ? applyWebhookWrite(afterFirst, secondWrite.data, ['simulation_test'])
       : afterFirst;
 
     assert.deepEqual(afterSecond.purchasedSimulations, ['simulation_test']);
@@ -254,7 +214,7 @@ describe('planStripeWebhookWrite (single simulation)', () => {
     assert.equal(write.uid, 'uid-new');
     assert.deepEqual(Object.keys(write.data), ['purchasedSimulations']);
 
-    const after = applyWrite(null, write.data, ['simulation_test']);
+    const after = applyWebhookWrite(null, write.data, ['simulation_test']);
     assert.deepEqual(after.purchasedSimulations, ['simulation_test']);
     assert.equal(after.status, undefined);
     assert.equal(after.billing, undefined);
@@ -273,7 +233,7 @@ describe('planStripeWebhookWrite (single simulation)', () => {
     assert.ok(write);
     assert.deepEqual(Object.keys(write.data), ['purchasedSimulations']);
 
-    const after = applyWrite(currentUser, write.data, ['simulation_test']);
+    const after = applyWebhookWrite(currentUser, write.data, ['simulation_test']);
     assert.deepEqual(after.purchasedSimulations, ['simulation_test']);
     assert.equal(after.status, 'pending_cancellation');
     assert.equal(after.billing, 'monthly');

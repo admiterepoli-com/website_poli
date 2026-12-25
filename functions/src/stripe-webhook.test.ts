@@ -8,12 +8,14 @@ import type { UserDoc } from '../../shared/firestore.js';
 import {
   handleStripeWebhook,
   planStripeWebhookWrite,
+  type FixedTermPlanWrite,
   type StripeWebhookDeps,
   type StripeWebhookFirestore,
   type StripeWebhookRequest,
   type StripeWebhookResponse,
   type StripeWebhookUserWrite,
 } from './stripe-webhook.js';
+import { applyWebhookWrite } from './stripe-webhook-test-helpers.js';
 
 const WEBHOOK_SECRET = 'whsec_test_fixed_term_secret';
 const PREADMITERE_END = new Date('2027-04-05T23:59:59+03:00');
@@ -68,34 +70,14 @@ function buildUnknownEvent(): Stripe.Event {
   } as Stripe.Event;
 }
 
-function resolvePaidAt(value: FixedTermPlanWrite['paidAt'], fallback: Timestamp): Timestamp {
-  return value instanceof Timestamp ? value : fallback;
-}
-
 function assertFixedTermWrite(data: StripeWebhookUserWrite): FixedTermPlanWrite {
-  assert.ok('billing' in data, 'expected a FixedTermPlanWrite');
+  assert.ok('billing' in data && data.billing !== 'monthly', 'expected a FixedTermPlanWrite');
   return data;
-}
-
-function applyWrite(
-  current: UserDoc<Timestamp> | null,
-  write: StripeWebhookUserWrite,
-  serverNow: Timestamp,
-): UserDoc<Timestamp> {
-  if (write.status === 'free') {
-    return { ...(current ?? {}), status: 'free' };
-  }
-  return {
-    ...(current ?? {}),
-    ...write,
-    paidAt: write.paidAt instanceof Timestamp ? write.paidAt : (current?.paidAt ?? serverNow),
-  };
 }
 
 class FakeWebhookFirestore implements StripeWebhookFirestore {
   readonly writes: Array<{ uid: string; data: StripeWebhookUserWrite }> = [];
   readonly users: Map<string, UserDoc<Timestamp>>;
-  serverTime = Timestamp.fromDate(new Date('2026-06-01T10:00:00Z'));
 
   constructor(initial: Record<string, UserDoc<Timestamp>> = {}) {
     this.users = new Map(Object.entries(initial));
@@ -112,7 +94,7 @@ class FakeWebhookFirestore implements StripeWebhookFirestore {
         set: async (data: StripeWebhookUserWrite, options: { merge: true }) => {
           assert.deepEqual(options, { merge: true });
           this.writes.push({ uid, data });
-          const next = applyWrite(this.users.get(uid) ?? null, data, this.serverTime);
+          const next = applyWebhookWrite(this.users.get(uid) ?? null, data);
           this.users.set(uid, next);
         },
       }),
@@ -186,12 +168,10 @@ describe('planStripeWebhookWrite', () => {
     const firstWrite = planStripeWebhookWrite(event, { status: 'free' });
     assert.ok(firstWrite);
 
-    const firstServerTime = Timestamp.fromDate(new Date('2026-06-01T10:00:00Z'));
-    const afterFirst = applyWrite({ status: 'free' }, firstWrite.data, firstServerTime);
+    const afterFirst = applyWebhookWrite({ status: 'free' }, firstWrite.data);
 
     const secondWrite = planStripeWebhookWrite(event, afterFirst);
-    const laterServerTime = Timestamp.fromDate(new Date('2026-06-01T10:05:00Z'));
-    const afterSecond = secondWrite ? applyWrite(afterFirst, secondWrite.data, laterServerTime) : afterFirst;
+    const afterSecond = secondWrite ? applyWebhookWrite(afterFirst, secondWrite.data) : afterFirst;
 
     assert.equal(afterSecond.status, afterFirst.status);
     assert.equal(afterSecond.billing, afterFirst.billing);
@@ -333,7 +313,6 @@ describe('handleStripeWebhook', () => {
     assert.equal(firstReply.status, 200);
     const afterFirst = { ...db.users.get('uid-dup') };
 
-    db.serverTime = Timestamp.fromDate(new Date('2026-06-01T10:10:00Z'));
     const secondReply = makeResponse();
     await handleStripeWebhook(makeSignedRequest(event), secondReply.res, deps);
     assert.equal(secondReply.status, 200);
