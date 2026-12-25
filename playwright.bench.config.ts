@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: 'tests/bench',
   outputDir: '.astro/playwright-bench',
   fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env['CI'],
   retries: 0,
   reporter: 'list',
