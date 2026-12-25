@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir } from 'node:os';
@@ -27,28 +27,48 @@ const env: NodeJS.ProcessEnv = {
   PATH: [resolve('node_modules/.bin'), process.env['PATH'], join(homedir(), '.stripe/bin')].join(delimiter),
 };
 
-const services: ChildProcess[] = [];
+const serviceGroups = new Set<number>();
 let stopping = false;
 
-const isRunning = (child: ChildProcess): boolean =>
-  child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+function signalGroup(groupId: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    return process.kill(-groupId, signal);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+const isGroupRunning = (groupId: number): boolean => signalGroup(groupId, 0);
+
+function trackDescendantGroups(): void {
+  const processes = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid='], { encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [pid = 0, parentId = 0, groupId = 0] = line.trim().split(/\s+/).map(Number);
+      return { pid, parentId, groupId };
+    });
+  const pending = [...serviceGroups];
+  for (let parentId = pending.pop(); parentId !== undefined; parentId = pending.pop()) {
+    for (const child of processes.filter((candidate) => candidate.parentId === parentId)) {
+      serviceGroups.add(child.groupId);
+      pending.push(child.pid);
+    }
+  }
+}
 
 async function stopAll(exitCode: number): Promise<void> {
   if (stopping) return;
   stopping = true;
-  for (const child of services) if (isRunning(child)) child.kill('SIGINT');
+  trackDescendantGroups();
+  for (const groupId of serviceGroups) signalGroup(groupId, 'SIGINT');
   const deadline = Date.now() + STOP_TIMEOUT_MS;
-  while (services.some(isRunning) && Date.now() < deadline) await sleep(100);
-  for (const child of services) {
-    if (isRunning(child) && child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
-  }
+  while ([...serviceGroups].some(isGroupRunning) && Date.now() < deadline) await sleep(100);
+  for (const groupId of serviceGroups) signalGroup(groupId, 'SIGKILL');
   process.exit(exitCode);
 }
 
-/**
- * Resolves once the service prints `readyText`. Each service gets its own process group, so Ctrl+C
- * reaches it once, through `stopAll`.
- */
 function startService(
   command: string,
   args: string[],
@@ -60,7 +80,7 @@ function startService(
     env: { ...env, ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  services.push(child);
+  if (child.pid !== undefined) serviceGroups.add(child.pid);
   child.stdout.pipe(process.stdout, { end: false });
   child.stderr.pipe(process.stderr, { end: false });
 
@@ -139,6 +159,7 @@ async function main(): Promise<void> {
     throw new Error(`not ready after ${START_TIMEOUT_MS / 1000} s`);
   });
   await Promise.race([started, timeout]);
+  trackDescendantGroups();
   console.log(`\nbench: ready at http://${HOST}:${SITE_PORT} (Ctrl+C stops everything)`);
 }
 
