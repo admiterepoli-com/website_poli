@@ -23,7 +23,7 @@ export interface SimArchiveItem {
   title: string;
   /** Page of the simulation itself. */
   slug: SimulationSlug;
-  /** Gumroad permalink of a paid simulation; its dropdown is locked by the archive lock. */
+  /** `purchasedSimulations` id of a paid simulation; its dropdown is locked by the archive lock. */
   paid?: PaidSimulationId;
 }
 

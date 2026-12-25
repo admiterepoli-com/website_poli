@@ -14,7 +14,7 @@ export function hasStudentPlus(data: Pick<UserDoc, 'status'>): boolean {
 }
 
 /**
- * Whether the account may open the simulation `simId` (a Gumroad product permalink).
+ * Whether the account may open the simulation `simId` (its `purchasedSimulations` entry).
  *
  * - A paid status (`paid`, `pending_cancellation`, `trial`) unlocks everything.
  * - Otherwise the simulation must be listed in `purchasedSimulations`.

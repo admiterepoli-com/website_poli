@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import * as offersModule from './offers';
 import {
   BILLING_IDS,
   PAID_SIMULATION_OFFERS,
   type PaidSimulationOffer,
   STANDARD_PLAN_PRICE,
+  STUDENT_PLUS_LOOKUP_KEYS,
   STUDENT_PLUS_OFFERS,
-  STUDENT_PLUS_URL,
 } from './offers';
 
 describe('STUDENT_PLUS_OFFERS', () => {
@@ -29,10 +30,16 @@ describe('STUDENT_PLUS_OFFERS', () => {
     },
   );
 
-  it('sells every offer through its own admiterepoli Gumroad product', () => {
-    const urls = BILLING_IDS.map((billing) => STUDENT_PLUS_OFFERS[billing].gumroadUrl);
-    expect(new Set(urls).size).toBe(urls.length);
-    for (const url of urls) expect(url).toMatch(/^https:\/\/admiterepoli\.gumroad\.com\/l\/[a-z0-9-]+$/);
+  it('does not carry a Gumroad URL on any Student Plus offer', () => {
+    for (const billing of BILLING_IDS) {
+      expect('gumroadUrl' in STUDENT_PLUS_OFFERS[billing]).toBe(false);
+    }
+  });
+
+  it('maps every billing option to a unique Stripe lookup key', () => {
+    const keys = BILLING_IDS.map((billing) => STUDENT_PLUS_LOOKUP_KEYS[billing]);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const key of keys) expect(key).toMatch(/^student_plus_[a-z0-9_]+$/);
   });
 
   it('keeps Standard free', () => {
@@ -40,9 +47,10 @@ describe('STUDENT_PLUS_OFFERS', () => {
   });
 });
 
-describe('STUDENT_PLUS_URL', () => {
-  it('is the monthly Gumroad product', () => {
-    expect(STUDENT_PLUS_URL).toBe(STUDENT_PLUS_OFFERS.monthly.gumroadUrl);
+describe('removed Gumroad exports', () => {
+  it('no longer exports STUDENT_PLUS_URL or studentPlusCheckoutUrl', () => {
+    expect('STUDENT_PLUS_URL' in offersModule).toBe(false);
+    expect('studentPlusCheckoutUrl' in offersModule).toBe(false);
   });
 });
 

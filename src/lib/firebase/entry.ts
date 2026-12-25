@@ -120,7 +120,6 @@ function init(): void {
     await Promise.all([updatePricingButtons(user), applyExamGate(user), applySimulariPaidLinks(user)]);
   });
 
-  // Expune openUpgradeModal global pentru alte pagini (ex: exercitii-video)
   window.openUpgradeModal = openUpgradeModal;
 }
 

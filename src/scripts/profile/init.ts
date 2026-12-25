@@ -22,7 +22,7 @@ function watchCheckout(user: User): void {
     subscribe: (onData) => watchUserDoc(user.uid, onData),
     onPaid: (userData) => {
       history.replaceState(null, '', window.location.pathname);
-      renderPlanSection(user, userData);
+      renderPlanSection(userData);
     },
     onTimeout: () =>
       renderCheckoutMessage(
@@ -40,7 +40,7 @@ async function initProfilePage(user: User, isBackFromCheckout = false): Promise<
     const userData: UserDoc<Timestamp> = snap.exists() ? (snap.data() as UserDoc<Timestamp>) : {};
     renderAccountSection(user, userData);
     if (isBackFromCheckout) watchCheckout(user);
-    else renderPlanSection(user, userData);
+    else renderPlanSection(userData);
     await renderResultsSection(user);
   } catch (e) {
     console.error('[Profile] Eroare inițializare profil:', e);

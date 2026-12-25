@@ -13,6 +13,7 @@ import { doc, getDoc, type Firestore } from 'firebase/firestore';
 
 import { exercitiiInfo, exercitiiMate } from '../../data/exercitii-video';
 import { auth, db } from '../../lib/firebase/app';
+import { buyStudentPlus } from '../../lib/firebase/student-plus-checkout';
 import { PAID_STATUSES, type UserDoc } from '../../types/firestore';
 import { renderGrids, setupTabs, type CardContext, type UserLevel } from './catalog';
 import { bindVideoModal, openVideoModal } from './modal';
@@ -57,23 +58,10 @@ function setupClicks(): void {
       return;
     }
     // "Upgrade acum"
-    const upBtn = e.target.closest('[data-upgrade-url]');
+    const upBtn = e.target.closest<HTMLButtonElement>('[data-buy-student-plus]');
     if (upBtn) {
       e.preventDefault();
-      if (state.userLevel === 'none') {
-        openAuthModal();
-      } else if (typeof window.openUpgradeModal === 'function') {
-        window.openUpgradeModal();
-      } else {
-        const raw = upBtn.getAttribute('data-upgrade-url');
-        if (raw) {
-          try {
-            window.open(decodeURIComponent(raw), '_blank', 'noopener,noreferrer');
-          } catch {
-            // A malformed URL is ignored, as on the legacy page.
-          }
-        }
-      }
+      void buyStudentPlus(upBtn, 'monthly', openAuthModal);
       return;
     }
     // Click pe card deblocat → deschide modal video

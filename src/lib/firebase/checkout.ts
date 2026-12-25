@@ -6,32 +6,28 @@ import type {
   PortalSessionResult,
   SimulationId,
 } from '../../../shared/checkout';
-import type { BillingId } from '../../types/firestore';
 import { app } from './app';
 import { connectFunctionsToEmulator } from './bench';
 
 const functions = getFunctions(app);
 if (import.meta.env.MODE === 'bench') connectFunctionsToEmulator(functions);
 
-const createCheckoutSession = httpsCallable<CheckoutSessionInput, CheckoutSessionResult>(
+const callCreateCheckoutSession = httpsCallable<CheckoutSessionInput, CheckoutSessionResult>(
   functions,
   'createCheckoutSession',
 );
 
 const createPortalSession = httpsCallable<undefined, PortalSessionResult>(functions, 'createPortalSession');
 
-async function openCheckout(item: { billing: BillingId } | { simulationId: SimulationId }): Promise<void> {
+export async function createCheckoutSession(input: CheckoutSessionInput): Promise<CheckoutSessionResult> {
+  const { data } = await callCreateCheckoutSession(input);
+  return data;
+}
+
+export async function startSimulationCheckout(simulationId: SimulationId): Promise<void> {
   const cancelPath = window.location.pathname + window.location.search;
-  const { data } = await createCheckoutSession({ ...item, cancelPath });
-  window.location.assign(data.url);
-}
-
-export function startCheckout(billing: BillingId): Promise<void> {
-  return openCheckout({ billing });
-}
-
-export function startSimulationCheckout(simulationId: SimulationId): Promise<void> {
-  return openCheckout({ simulationId });
+  const { url } = await createCheckoutSession({ simulationId, cancelPath });
+  window.location.assign(url);
 }
 
 export async function openCustomerPortal(): Promise<void> {

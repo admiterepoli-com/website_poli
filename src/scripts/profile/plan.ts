@@ -4,16 +4,16 @@
  * subscription / one-time-payment notes for paid ones.
  *
  * The injected HTML is byte-identical to the legacy one; do not reformat the template literals.
- * Prices and Gumroad products come from `STUDENT_PLUS_OFFERS` instead of being written out again;
+ * Prices come from `STUDENT_PLUS_OFFERS` instead of being written out again;
  * the resulting text is the legacy text.
  */
 import type { Timestamp } from 'firebase/firestore';
-import type { User } from 'firebase/auth';
 
 import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import type { BillingId, UserDoc } from '../../types/firestore';
 import { hasStudentPlus } from '../../lib/firebase/access';
-import { escHtml, formatRoDate, paidPlanOfUser, type PaidPlan } from './format';
+import { buyStudentPlus } from '../../lib/firebase/student-plus-checkout';
+import { formatRoDate, paidPlanOfUser, type PaidPlan } from './format';
 
 const { monthly, preadmitere, admitere } = STUDENT_PLUS_OFFERS;
 
@@ -26,11 +26,6 @@ const PAID_PLAN_INFO: Record<PaidPlan, { name: string; price: string }> = {
   admitere: { name: 'Student Plus · Până la Admitere', price: `${admitere.price} RON · plată unică` },
   'legacy-3m': { name: 'Student Plus · 3 luni', price: 'plată unică' },
 };
-
-/** Gumroad checkout prefilled with the account email (no return URL, as on the legacy page). */
-function checkoutUrl(billing: BillingId, email: string | null): string {
-  return `${STUDENT_PLUS_OFFERS[billing].gumroadUrl}?wanted=true&email=${encodeURIComponent(String(email))}`;
-}
 
 /** Student Plus price shown in the comparison for each position of the billing toggle. */
 const PRICE_LABELS: Record<BillingId, string> = {
@@ -85,7 +80,7 @@ function bindPortalButton(): void {
   });
 }
 
-export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): void {
+export function renderPlanSection(userData: UserDoc<Timestamp>): void {
   const container = document.getElementById('profile-plan-content');
   if (!container) return;
 
@@ -109,8 +104,6 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
     const badgeText = isTrialPending ? 'În așteptare' : 'Activ';
     const badgeStyle = isTrialPending ? 'background:var(--gold);color:#222' : '';
 
-    const upgradeUrl = checkoutUrl('monthly', user.email);
-
     container.innerHTML = `
       <div class="profile-plan-current">
         Planul tău actual: <strong>Trial Simulare</strong>
@@ -120,12 +113,13 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
       <div style="margin-top:1.25rem">
         <p class="profile-label">Vrei acces permanent?</p>
         <p class="profile-muted">Fă upgrade la Student Plus pentru acces complet după expirarea trial-ului.</p>
-        <a class="profile-btn-upgrade" href="${escHtml(upgradeUrl)}" target="_blank" rel="noopener noreferrer"
-           style="margin-top:0.75rem;display:inline-block;text-decoration:none">
+        <button class="profile-btn-upgrade" id="btn-upgrade-trial" style="margin-top:0.75rem;line-height:inherit">
           Upgrade la Student Plus
-        </a>
+        </button>
       </div>
     `;
+    const trialUpgradeBtn = container.querySelector<HTMLButtonElement>('#btn-upgrade-trial');
+    trialUpgradeBtn?.addEventListener('click', () => void buyStudentPlus(trialUpgradeBtn, 'monthly'));
     return;
   }
 
@@ -239,19 +233,19 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
     ${cancelSection}
   `;
 
-  if (!isPaid) bindPlanPicker(user, container);
+  if (!isPaid) bindPlanPicker(container);
   bindPortalButton();
 }
 
 /** Plan picker of a free account: Standard / Student Plus columns and the billing toggle. */
-function bindPlanPicker(user: User, container: HTMLElement): void {
+function bindPlanPicker(container: HTMLElement): void {
   let billing: BillingId = 'monthly';
   let selectedPlan: 'standard' | 'plus' = 'standard';
 
   const cols = container.querySelectorAll<HTMLElement>('.profile-plan-col');
   const standardCol = cols[0];
   const plusCol = cols[1];
-  const upgradeBtn = document.getElementById('btn-upgrade-plan');
+  const upgradeBtn = container.querySelector<HTMLButtonElement>('#btn-upgrade-plan');
   const priceEl = document.getElementById('profile-plus-price');
   const slider = container.querySelector<HTMLElement>('#profile-billing-toggle .plan-toggle-slider');
   const toggleBtns = [...container.querySelectorAll<HTMLElement>('#profile-billing-toggle .plan-toggle-btn')];
@@ -291,6 +285,6 @@ function bindPlanPicker(user: User, container: HTMLElement): void {
 
   upgradeBtn.addEventListener('click', () => {
     if (selectedPlan !== 'plus') return;
-    window.open(checkoutUrl(billing, user.email), '_blank', 'noopener,noreferrer');
+    void buyStudentPlus(upgradeBtn, billing);
   });
 }
