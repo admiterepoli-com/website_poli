@@ -52,6 +52,7 @@ export interface CheckoutDeps {
   db: CheckoutFirestore;
   stripe: CheckoutStripeClient;
   siteOrigin: string;
+  allowTestSimulation?: boolean;
 }
 
 interface CheckoutOrder {

@@ -83,6 +83,14 @@ export function formatUnlockLabel(at: Date): string {
   return `${part('day')} ${part('month')}, ora ${part('hour')}:${part('minute')}`;
 }
 
+export type SimulariLockAction = 'none' | 'upgrade' | 'buy-simulation';
+
+export function decideSimulariLockAction(price: number | null, isPaid: boolean): SimulariLockAction {
+  void price;
+  void isPaid;
+  throw new Error('not implemented');
+}
+
 export async function applySimulariPaidLinks(user: GateUser | null): Promise<void> {
   const blocks: SimulariBlock[] = [];
   for (const cfg of PAID_SIMULATIONS) {

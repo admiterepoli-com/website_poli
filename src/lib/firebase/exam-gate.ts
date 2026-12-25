@@ -39,6 +39,13 @@ export function scheduleGateUnlock(target: Date | number, onExpire: () => void):
   gateUnlockTimer = setTimeout(() => scheduleGateUnlock(target, onExpire), Math.min(diff, MAX_TIMEOUT_MS));
 }
 
+export type ExamGateBuyAction = 'student-plus' | 'buy-simulation';
+
+export function decideExamGateBuyAction(price: number | null): ExamGateBuyAction {
+  void price;
+  throw new Error('not implemented');
+}
+
 export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): Promise<void> {
   const content = document.getElementById('exam-content');
   const gate = document.getElementById('exam-gate');

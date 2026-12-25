@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
@@ -26,7 +26,13 @@ export interface SubscriptionEndedWrite {
   status: 'free';
 }
 
-export type StripeWebhookUserWrite = FixedTermPlanWrite | SubscriptionPlanWrite | SubscriptionEndedWrite;
+export interface SimulationPurchaseWrite {
+  purchasedSimulations: string[] | FieldValue;
+  status?: never;
+}
+
+export type StripeWebhookUserWrite =
+  FixedTermPlanWrite | SubscriptionPlanWrite | SubscriptionEndedWrite | SimulationPurchaseWrite;
 
 export interface StripeWebhookWrite {
   uid: string;
@@ -228,7 +234,8 @@ async function applyEvent(
     return;
   }
   await userRef.set(write.data, { merge: true });
-  console.log(`[Stripe] ${event.id}: status ${write.data.status} applied for uid ${uid}`);
+  const change = write.data.status ? `status ${write.data.status}` : 'simulation purchase';
+  console.log(`[Stripe] ${event.id}: ${change} applied for uid ${uid}`);
 }
 
 export async function handleStripeWebhook(
