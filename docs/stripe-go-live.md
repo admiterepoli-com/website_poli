@@ -43,6 +43,7 @@ Section 10 of the terms promises that significant changes are announced on the s
 
 ## 2. The day before
 
+- [ ] Merge `feature/stripe-payments` into `typescript-port`.
 - [ ] In both `src/pages/termeni-si-conditii.astro` and `src/pages/politica-confidentialitate.astro`, set "Ultima actualizare" to the go-live day. Then update the SEO baseline, which otherwise blocks the deploy:
 
   ```sh
@@ -51,7 +52,7 @@ Section 10 of the terms promises that significant changes are announced on the s
   git diff --stat seo-baseline.json
   ```
 
-  Only the `textHash` of those two pages may differ. Merge this through a PR.
+  Only the `textHash` of those two pages may differ. Merge this through a PR into `typescript-port`.
 
 - [ ] Run `./check`. It must end with `./check is green`.
 - [ ] Rehearse in test mode. The last line must be `stripe-setup: Stripe matches offers.ts.`
@@ -115,9 +116,10 @@ Do parts 4 and 5 in one sitting, at a quiet hour.
   ```
 
   - If it asks for `SITE_ORIGIN` or `ALLOW_TEST_SIMULATION`, accept the defaults: `https://admiterepoli.com` and `false`.
-  - If it asks to delete functions that are no longer in the source, such as `gumroadWebhook`, answer **No**. The old site still needs it.
+  - If it asks to delete functions that are no longer in the source, answer **No**. The old site still needs `gumroadWebhook`; part 5 deletes them.
+  - Compare the `stripeWebhook` URL it prints with the endpoint's URL in Stripe. If they differ, correct the endpoint.
 
-- [ ] **LIVE** Deploy the site: merge into `main`, which runs `.github/workflows/deploy.yml`. The first deploy of the TypeScript site also needs the steps in [#94](https://github.com/admiterepoli-com/website_poli/issues/94). Wait until <https://admiterepoli.com/termeni-si-conditii> shows the new date.
+- [ ] **LIVE** Deploy the site: merge `typescript-port` into `main`, which runs `.github/workflows/deploy.yml`. The first deploy of the TypeScript site also needs the steps in [#94](https://github.com/admiterepoli-com/website_poli/issues/94). Wait until <https://admiterepoli.com/termeni-si-conditii> shows the new date.
 - [ ] **LIVE** Publish the Firestore rules right after the site, not before. The old site writes `emailLower` at sign-up, which the new rules refuse.
 
   ```sh
@@ -134,11 +136,14 @@ Do parts 4 and 5 in one sitting, at a quiet hour.
 
 ## 5. Move the Gumroad buyers
 
-- [ ] **LIVE** Delete the old webhook, so Gumroad can't write its fields again after the migration:
+- [ ] **LIVE** Delete the functions of the old site, so Gumroad can't write its fields again after the migration:
 
   ```sh
-  npx firebase functions:delete gumroadWebhook
+  npx firebase functions:delete gumroadWebhook expireTrialUsers
+  npx firebase functions:list
   ```
+
+  The list must show only the functions exported by `functions/src/index.ts`. Delete any other the same way.
 
 - [ ] **LIVE** Give the migration script access to production. Install the [gcloud CLI](https://cloud.google.com/sdk/docs/install), then:
 
