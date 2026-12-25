@@ -14,6 +14,14 @@ import { hasSimulationAccess } from './access';
 import { db } from './app';
 import { STUDENT_PLUS_URL } from '../../data/offers';
 import { errorInfo } from './errors';
+import {
+  BUY_SIMULATION_ATTR,
+  bindSimulationBuyButton,
+  isSoldSeparately,
+  takeCheckoutReturn,
+} from './simulation-checkout';
+import { watchUserDoc } from './user-doc';
+import { waitForCheckoutCompletion } from '../../scripts/profile/checkout-wait';
 
 /* Deblocare automată la ora de start, fără refresh manual. Un singur timer activ
    pe pagină — applyExamGate poate fi re-apelat la fiecare schimbare de stare auth.
@@ -42,11 +50,21 @@ export function scheduleGateUnlock(target: Date | number, onExpire: () => void):
 export type ExamGateBuyAction = 'student-plus' | 'buy-simulation';
 
 export function decideExamGateBuyAction(price: number | null): ExamGateBuyAction {
-  void price;
-  throw new Error('not implemented');
+  return isSoldSeparately(price) ? 'buy-simulation' : 'student-plus';
+}
+
+let stopPurchaseWait: (() => void) | null = null;
+
+async function readSimulationAccess(uid: string, simId: string | null): Promise<boolean> {
+  const snap = await getDoc(doc(db, 'users', uid));
+  const data: UserDoc = snap.exists() ? snap.data() : {};
+  return hasSimulationAccess(data, simId);
 }
 
 export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): Promise<void> {
+  stopPurchaseWait?.();
+  stopPurchaseWait = null;
+
   const content = document.getElementById('exam-content');
   const gate = document.getElementById('exam-gate');
   if (!content || !gate) return;
@@ -54,8 +72,14 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
   // Config per pagină (vezi <script> din <head>-ul paginii de simulare)
   const simId = window.simulationId ?? null;
   const simLabel = window.simulationLabel ?? 'Această simulare';
-  const buyUrl = window.simulationBuyUrl ?? STUDENT_PLUS_URL;
-  const buyLabel = window.simulationBuyUrl ? 'Cumpără acces la simulare' : 'Cumpără acces Student Plus';
+  const isSold = decideExamGateBuyAction(window.simulationPrice ?? null) === 'buy-simulation';
+
+  function buyButton(label: string, className = 'exam-gate-btn'): string {
+    return isSold
+      ? `<button class="${className}" ${BUY_SIMULATION_ATTR}>${label}</button>`
+      : `<a class="${className}" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">${label}</a>`;
+  }
+  const mainBuyButton = buyButton(isSold ? 'Cumpără acces la simulare' : 'Cumpără acces Student Plus');
 
   function showGate(html: string): void {
     if (!content || !gate) return;
@@ -63,6 +87,16 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
     gate.innerHTML = html;
     gate.style.display = '';
     content.style.display = 'none';
+    if (simId) bindSimulationBuyButton(gate, simId, user !== null);
+  }
+
+  function showPaymentStatus(title: string, message: string): void {
+    showGate(`
+      <div class="exam-gate-inner" role="status">
+        <div class="exam-gate-icon">🕐</div>
+        <h2 class="exam-gate-title">${title}</h2>
+        <p class="exam-gate-desc">${message}</p>
+      </div>`);
   }
 
   function showContent(): void {
@@ -73,17 +107,34 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
     if (window.renderMathInElement) window.renderMathInElement(content);
   }
 
+  if (user && simId && takeCheckoutReturn()) {
+    showPaymentStatus('Confirmăm plata…', 'Simularea se deschide aici în câteva secunde.');
+    stopPurchaseWait = waitForCheckoutCompletion({
+      subscribe: (onData) => watchUserDoc(user.uid, onData),
+      isPurchased: (userData) => hasSimulationAccess(userData, simId),
+      onPaid: () => void applyExamGate(user),
+      onTimeout: () =>
+        showPaymentStatus('Plata ta este în curs de procesare', 'Reîncarcă pagina peste câteva momente.'),
+    });
+    return;
+  }
+
   // Înainte de ora de start → blocat pentru toată lumea. Ora vine din fișierul de date al
   // simulării (ExamLayout o scrie în <head>); fără ea nu există fază de „nu a început” (#137).
   const examStart = window.examGateStart;
   const startLabel = window.examGateStartLabel ?? '';
   if (examStart && new Date() < examStart) {
+    const isOwned =
+      isSold && user !== null && (await readSimulationAccess(user.uid, simId).catch(() => false));
+    const purchase = isOwned
+      ? { hint: 'Ai deja acces și intri imediat după start.', button: '' }
+      : { hint: 'Cumpără acum accesul pentru a intra imediat după start.', button: mainBuyButton };
     showGate(`
       <div class="exam-gate-inner">
         <div class="exam-gate-icon">🕐</div>
         <h2 class="exam-gate-title">Simularea nu a început încă</h2>
-        <p class="exam-gate-desc">${simLabel} se deschide pe <strong>${startLabel}</strong>.<br>Cumpără acum accesul pentru a intra imediat după start.</p>
-        <a class="exam-gate-btn" href="${buyUrl}" target="_blank" rel="noopener">${buyLabel}</a>
+        <p class="exam-gate-desc">${simLabel} se deschide pe <strong>${startLabel}</strong>.<br>${purchase.hint}</p>
+        ${purchase.button}
       </div>`);
     // La ora de start re-rulăm gate-ul: cine are acces intră fără refresh.
     scheduleGateUnlock(examStart, () => applyExamGate(user));
@@ -99,29 +150,24 @@ export async function applyExamGate(user: Pick<User, 'uid' | 'email'> | null): P
         <p class="exam-gate-desc">Această simulare este disponibilă membrilor <strong>Student Plus</strong> sau celor care au cumpărat accesul separat.<br>Autentifică-te dacă ai deja acces.</p>
         <div class="exam-gate-actions">
           <button class="exam-gate-btn" onclick="openModal()">Autentifică-te</button>
-          <a class="exam-gate-btn exam-gate-btn-outline" href="${buyUrl}" target="_blank" rel="noopener">Cumpără acces</a>
+          ${buyButton('Cumpără acces', 'exam-gate-btn exam-gate-btn-outline')}
         </div>
       </div>`);
     return;
   }
 
   try {
-    const snap = await getDoc(doc(db, 'users', user.uid));
-    const data: UserDoc = snap.exists() ? snap.data() : {};
-    if (hasSimulationAccess(data, simId)) {
+    if (await readSimulationAccess(user.uid, simId)) {
       showContent();
     } else {
-      const buyHref = window.simulationBuyUrl
-        ? `${window.simulationBuyUrl}?wanted=true&email=${encodeURIComponent(user.email || '')}`
-        : STUDENT_PLUS_URL;
       showGate(`
         <div class="exam-gate-inner">
           <div class="exam-gate-icon">🔒</div>
           <h2 class="exam-gate-title">Acces restricționat</h2>
           <p class="exam-gate-desc">${simLabel} este inclusă în abonamentul <strong>Student Plus</strong> sau poate fi cumpărată separat, cu acces permanent.</p>
                <div class="exam-gate-actions">
-                 <a class="exam-gate-btn" href="${buyHref}" target="_blank" rel="noopener">${buyLabel}</a>
-                 ${window.simulationBuyUrl ? `<a class="exam-gate-btn exam-gate-btn-outline" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">Vezi Student Plus</a>` : ''}
+                 ${mainBuyButton}
+                 ${isSold ? `<a class="exam-gate-btn exam-gate-btn-outline" href="${STUDENT_PLUS_URL}" target="_blank" rel="noopener">Vezi Student Plus</a>` : ''}
                </div>
         </div>`);
     }
