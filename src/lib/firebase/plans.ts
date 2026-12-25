@@ -13,7 +13,7 @@ import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { auth, db } from './app';
 import { hasStudentPlus } from './access';
 import { clearError, closeModal, showPlanError, showStep } from './modal';
-import { STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
+import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import { checkoutErrorMessage, errorInfo } from './errors';
 
 /* ── Preţuri şi linkuri Gumroad ───────────────────────────────── */
@@ -180,14 +180,6 @@ export function bindPlanPicker(): void {
 
     const user = auth.currentUser;
 
-    // Lunar: Gumroad se deschide în tab nou SINCRON, direct în handler-ul de click —
-    // după un await, browserul nu mai consideră deschiderea iniţiată de user
-    // şi o blochează ca popup.
-    if (plan === 'student-plus' && billing === 'monthly' && user) {
-      const returnUrl = `${window.location.origin}/profil?upgraded=1`;
-      window.open(studentPlusCheckoutUrl(billing, user.email, returnUrl), '_blank', 'noopener,noreferrer');
-    }
-
     if (user) {
       try {
         const userRef = doc(db, 'users', user.uid);
@@ -204,7 +196,7 @@ export function bindPlanPicker(): void {
       console.warn('[Auth] auth.currentUser este null la selectarea planului');
     }
 
-    if (plan === 'student-plus' && billing !== 'monthly' && user) {
+    if (plan === 'student-plus' && user) {
       try {
         const { startCheckout } = await import('./checkout');
         await startCheckout(billing);

@@ -68,8 +68,9 @@ export interface UserDoc<Timestamp = unknown> {
   gumroadSubscriptionId?: string | null;
   billing?: BillingId;
   stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
   paidAt?: Timestamp;
-  /** End of a fixed-term plan (preadmitere / admitere). Absent for subscriptions. */
+  /** End of a fixed-term plan or the current subscription period. */
   accessUntil?: Timestamp;
   /** Set by `expireFixedTermUsers` when it moves an expired fixed-term plan to `free`. */
   accessExpiredAt?: Timestamp;
