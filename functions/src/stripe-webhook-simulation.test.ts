@@ -235,6 +235,50 @@ describe('planStripeWebhookWrite (single simulation)', () => {
       null,
     );
   });
+
+  it('returns null for an unknown simulationId in metadata', () => {
+    assert.equal(
+      planStripeWebhookWrite(
+        buildSimulationCheckoutEvent({ uid: 'uid-free', simulationId: 'simulare_inexistenta' }),
+        { status: 'free' },
+      ),
+      null,
+    );
+  });
+
+  it('writes only purchasedSimulations when the user document does not exist yet', () => {
+    const event = buildSimulationCheckoutEvent({ uid: 'uid-new', simulationId: 'simulation_test' });
+    const write = planStripeWebhookWrite(event, null);
+
+    assert.ok(write);
+    assert.equal(write.uid, 'uid-new');
+    assert.deepEqual(Object.keys(write.data), ['purchasedSimulations']);
+
+    const after = applyWrite(null, write.data, ['simulation_test']);
+    assert.deepEqual(after.purchasedSimulations, ['simulation_test']);
+    assert.equal(after.status, undefined);
+    assert.equal(after.billing, undefined);
+  });
+
+  it('preserves pending_cancellation status, billing, and accessUntil', () => {
+    const accessUntil = Timestamp.fromDate(new Date('2026-06-01T00:00:00Z'));
+    const currentUser: UserDoc<Timestamp> = {
+      status: 'pending_cancellation',
+      billing: 'monthly',
+      accessUntil,
+    };
+    const event = buildSimulationCheckoutEvent({ uid: 'uid-pending', simulationId: 'simulation_test' });
+    const write = planStripeWebhookWrite(event, currentUser);
+
+    assert.ok(write);
+    assert.deepEqual(Object.keys(write.data), ['purchasedSimulations']);
+
+    const after = applyWrite(currentUser, write.data, ['simulation_test']);
+    assert.deepEqual(after.purchasedSimulations, ['simulation_test']);
+    assert.equal(after.status, 'pending_cancellation');
+    assert.equal(after.billing, 'monthly');
+    assert.equal(after.accessUntil, accessUntil);
+  });
 });
 
 describe('handleStripeWebhook (single simulation)', () => {

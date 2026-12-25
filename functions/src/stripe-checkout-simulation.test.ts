@@ -169,8 +169,58 @@ describe('handleCreateCheckoutSession (single simulation)', () => {
     assert.match(waiverText, /14/, 'withdrawal waiver must mention the 14-day right of withdrawal');
     assert.match(waiverText, /retragere/i, 'withdrawal waiver must be in Romanian (retragere)');
 
-    assert.ok(session.success_url?.startsWith(`${BENCH_ORIGIN}/`));
+    assert.equal(session.success_url, `${BENCH_ORIGIN}/simulare-test?checkout=success`);
     assert.equal(session.cancel_url, `${BENCH_ORIGIN}/simulare-test`);
+  });
+
+  it('returns to the simulation page on success even when bought from /simulari, and keeps cancelPath on-site', async () => {
+    const { deps, stripe } = makeDeps(
+      { 'uid-free': { status: 'free', stripeCustomerId: 'cus_1' } },
+      { allowTestSimulation: true },
+    );
+
+    await handleCreateCheckoutSession(
+      {
+        auth: { uid: 'uid-free' },
+        data: { simulationId: 'simulation_test', cancelPath: '/simulari' },
+      },
+      deps,
+    );
+
+    assert.equal(stripe.createdSessions[0]?.success_url, `${BENCH_ORIGIN}/simulare-test?checkout=success`);
+    assert.equal(stripe.createdSessions[0]?.cancel_url, `${BENCH_ORIGIN}/simulari`);
+
+    await handleCreateCheckoutSession(
+      {
+        auth: { uid: 'uid-free' },
+        data: { simulationId: 'simulation_test', cancelPath: 'https://evil.example/steal' },
+      },
+      deps,
+    );
+
+    assert.equal(stripe.createdSessions[1]?.cancel_url, `${BENCH_ORIGIN}/`);
+  });
+
+  it('rejects null, empty, or non-string simulationId values without touching Stripe', async () => {
+    const { deps, stripe } = makeDeps(
+      { 'uid-free': { status: 'free', stripeCustomerId: 'cus_1' } },
+      { allowTestSimulation: true },
+    );
+
+    for (const simulationId of [null, '', 42]) {
+      await assert.rejects(
+        () =>
+          handleCreateCheckoutSession(
+            {
+              auth: { uid: 'uid-free' },
+              data: { simulationId, cancelPath: '/simulari' },
+            },
+            deps,
+          ),
+        (err) => assertHttpsError(err, ['invalid-argument']),
+      );
+    }
+    assert.equal(stripe.createdSessions.length, 0);
   });
 
   it('does not refuse a Paid or Pending-cancellation account buying a priced simulation', async () => {

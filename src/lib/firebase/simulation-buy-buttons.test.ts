@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./app', () => ({ db: {} }));
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn() }));
 
 import { PAID_SIMULATION_OFFERS } from '../../data/offers';
+import { takeCheckoutReturn } from './simulation-checkout';
 
 const { decideSimulariLockAction } = await import('./simulari-lock');
 const { decideExamGateBuyAction } = await import('./exam-gate');
@@ -47,5 +48,37 @@ describe('real paid simulations stay unpriced outside bench mode', () => {
 
   it('does not include simulation_test in default (non-bench) PAID_SIMULATION_OFFERS', () => {
     expect('simulation_test' in PAID_SIMULATION_OFFERS).toBe(false);
+  });
+});
+
+describe('takeCheckoutReturn', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns false and leaves history untouched when checkout=success is absent', () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', { location: { href: 'http://127.0.0.1:4321/simulare-test?foo=1' } });
+    vi.stubGlobal('history', { replaceState });
+
+    expect(takeCheckoutReturn()).toBe(false);
+    expect(replaceState).not.toHaveBeenCalled();
+
+    vi.stubGlobal('window', { location: { href: 'http://127.0.0.1:4321/simulare-test?checkout=cancel' } });
+    expect(takeCheckoutReturn()).toBe(false);
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it('strips only checkout=success while preserving other query parameters and hash', () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: { href: 'http://127.0.0.1:4321/simulare-test?a=1&checkout=success&b=2#top' },
+    });
+    vi.stubGlobal('history', { replaceState });
+
+    expect(takeCheckoutReturn()).toBe(true);
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    const nextUrl = replaceState.mock.calls[0]?.[2] as URL;
+    expect(nextUrl.toString()).toBe('http://127.0.0.1:4321/simulare-test?a=1&b=2#top');
   });
 });
