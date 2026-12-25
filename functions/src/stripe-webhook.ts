@@ -14,14 +14,28 @@ export interface FixedTermPlanWrite {
   paidAt: Timestamp;
 }
 
+export interface SubscriptionPlanWrite {
+  status: 'paid' | 'pending_cancellation';
+  billing: 'monthly';
+  stripeSubscriptionId: string;
+  accessUntil: Timestamp;
+  paidAt?: Timestamp;
+}
+
+export interface SubscriptionEndedWrite {
+  status: 'free';
+}
+
+export type StripeWebhookUserWrite = FixedTermPlanWrite | SubscriptionPlanWrite | SubscriptionEndedWrite;
+
 export interface StripeWebhookWrite {
   uid: string;
-  data: FixedTermPlanWrite;
+  data: StripeWebhookUserWrite;
 }
 
 export interface StripeWebhookUserDocRef {
   get(): Promise<{ exists: boolean; data(): UserDoc<Timestamp> | undefined }>;
-  set(data: FixedTermPlanWrite, options: { merge: true }): Promise<unknown>;
+  set(data: StripeWebhookUserWrite, options: { merge: true }): Promise<unknown>;
 }
 
 export interface StripeWebhookFirestore {
@@ -40,9 +54,16 @@ export interface StripeWebhookResponse {
   status(code: number): { send(body: string): unknown };
 }
 
+export interface StripeWebhookStripeClient {
+  webhooks: Pick<Stripe['webhooks'], 'constructEvent'>;
+  subscriptions: {
+    retrieve(id: string): Promise<Stripe.Subscription>;
+  };
+}
+
 export interface StripeWebhookDeps {
   db: StripeWebhookFirestore;
-  stripe: Pick<Stripe, 'webhooks'>;
+  stripe: StripeWebhookStripeClient;
   webhookSecret: string | undefined;
 }
 
@@ -67,7 +88,9 @@ function readFixedTermPurchase(event: Stripe.Event): FixedTermPurchase | null {
 export function planStripeWebhookWrite(
   event: Stripe.Event,
   currentUser: UserDoc<Timestamp> | null,
+  subscription?: Stripe.Subscription,
 ): StripeWebhookWrite | null {
+  void subscription;
   const purchase = readFixedTermPurchase(event);
   if (!purchase?.uid) return null;
   const { uid, billing, paidAt } = purchase;
@@ -113,7 +136,7 @@ async function applyEvent(event: Stripe.Event, db: StripeWebhookFirestore): Prom
     return;
   }
   await userRef.set(write.data, { merge: true });
-  console.log(`[Stripe] ${event.id}: ${write.data.billing} activated for uid ${write.uid}`);
+  console.log(`[Stripe] ${event.id}: status ${write.data.status} applied for uid ${write.uid}`);
 }
 
 export async function handleStripeWebhook(

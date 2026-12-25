@@ -13,3 +13,7 @@ export type CheckoutSessionInput =
 export interface CheckoutSessionResult {
   url: string;
 }
+
+export interface PortalSessionResult {
+  url: string;
+}
