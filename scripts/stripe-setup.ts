@@ -263,9 +263,10 @@ async function readStripeState(
     ),
     Array.fromAsync(stripe.billingPortal.configurations.list({ limit: 100 })),
   ]);
-  const portalConfig = portalConfigs.find(
+  const ownPortalConfigs = portalConfigs.filter(
     ({ metadata }) => metadata?.[LOOKUP_METADATA_KEY] === PORTAL_LOOKUP_KEY,
   );
+  const portalConfig = ownPortalConfigs.find(({ active }) => active) ?? ownPortalConfigs[0];
   return {
     products: products.map(({ id, name, active, metadata }) => ({
       id,
