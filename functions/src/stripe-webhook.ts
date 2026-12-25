@@ -4,6 +4,7 @@ import type Stripe from 'stripe';
 
 import type { SimulationId } from '../../shared/checkout.js';
 import type { FixedTermBillingId, UserDoc } from '../../shared/firestore.js';
+import { isOtherBenchEvent, ownBenchId } from './bench.js';
 import { siteFirestore } from './firebase.js';
 import { FIXED_TERM_ACCESS_ENDS, isFixedTermBilling } from './fixed-term-plans.js';
 import { isSimulationId } from './paid-simulations.js';
@@ -73,6 +74,7 @@ export interface StripeWebhookDeps {
   db: StripeWebhookFirestore;
   stripe: StripeWebhookStripeClient;
   webhookSecret: string | undefined;
+  benchId?: string | undefined;
 }
 
 type UserLookup = UserDoc<Timestamp> | null;
@@ -253,7 +255,7 @@ async function applyEvent(
 export async function handleStripeWebhook(
   req: StripeWebhookRequest,
   res: StripeWebhookResponse,
-  { db, stripe, webhookSecret }: StripeWebhookDeps,
+  { db, stripe, webhookSecret, benchId }: StripeWebhookDeps,
 ): Promise<void> {
   if (req.method !== 'POST') {
     res.status(405).send('Method Not Allowed');
@@ -268,6 +270,11 @@ export async function handleStripeWebhook(
   const event = verifyEvent(req, stripe, webhookSecret);
   if (!event) {
     res.status(400).send('Invalid signature');
+    return;
+  }
+  if (isOtherBenchEvent(event, benchId)) {
+    console.log(`[Stripe] ${event.id}: ${event.type} belongs to another bench`);
+    res.status(200).send('OK');
     return;
   }
 
@@ -285,5 +292,6 @@ export const stripeWebhook = onRequest({ secrets: [stripeSecretKey, stripeWebhoo
     db: siteFirestore(),
     stripe: stripeClient(),
     webhookSecret: stripeWebhookSecret.value(),
+    benchId: ownBenchId(),
   }),
 );

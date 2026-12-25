@@ -4,6 +4,7 @@ import type Stripe from 'stripe';
 
 import type { CheckoutSessionResult, SimulationId, StudentPlusLookupKeys } from '../../shared/checkout.js';
 import type { BillingId, UserDoc } from '../../shared/firestore.js';
+import { benchMetadata, ownBenchId } from './bench.js';
 import { siteFirestore } from './firebase.js';
 import { isSimulationId, PAID_SIMULATIONS } from './paid-simulations.js';
 import { siteOrigin } from './site.js';
@@ -57,6 +58,7 @@ export interface CheckoutDeps {
   stripe: CheckoutStripeClient;
   siteOrigin: string;
   allowTestSimulation?: boolean;
+  benchId?: string | undefined;
 }
 
 type CheckoutOrder = { cancelPath: string } & ({ billing: BillingId } | { simulationId: SimulationId });
@@ -119,6 +121,20 @@ function simulationItem(
   };
 }
 
+function withBenchId(item: CheckoutItem, benchId: string | undefined): CheckoutItem {
+  const bench = benchMetadata(benchId);
+  return {
+    ...item,
+    metadata: { ...item.metadata, ...bench },
+    ...(item.subscription_data && {
+      subscription_data: {
+        ...item.subscription_data,
+        metadata: { ...item.subscription_data.metadata, ...bench },
+      },
+    }),
+  };
+}
+
 function urlOnSite(path: string, origin: string): string {
   const home = `${origin}/`;
   if (!URL.canParse(path, home)) return home;
@@ -154,7 +170,7 @@ async function createCustomer(
 
 export async function handleCreateCheckoutSession(
   request: CheckoutCallableRequest,
-  { db, stripe, siteOrigin, allowTestSimulation = false }: CheckoutDeps,
+  { db, stripe, siteOrigin, allowTestSimulation = false, benchId }: CheckoutDeps,
 ): Promise<CheckoutSessionResult> {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to buy.');
   const { uid, token } = request.auth;
@@ -162,10 +178,11 @@ export async function handleCreateCheckoutSession(
 
   const userRef = db.collection('users').doc(uid);
   const user = (await userRef.get()).data();
-  const { lookupKey, successPath, ...sessionParams } =
+  const item =
     'simulationId' in order
       ? simulationItem(order.simulationId, user, allowTestSimulation)
       : planItem(order.billing, uid, user);
+  const { lookupKey, successPath, ...sessionParams } = withBenchId(item, benchId);
 
   const price = await findPriceId(stripe, lookupKey);
 
@@ -196,5 +213,6 @@ export const createCheckoutSession = onCall({ secrets: [stripeSecretKey] }, (req
     stripe: stripeClient(),
     siteOrigin: siteOrigin.value(),
     allowTestSimulation: allowTestSimulation.value(),
+    benchId: ownBenchId(),
   }),
 );
