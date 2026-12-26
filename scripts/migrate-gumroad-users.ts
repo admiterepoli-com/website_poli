@@ -85,16 +85,16 @@ function fixedTermEndingAt(accessUntil: Date): FixedTermBillingId {
  */
 function billingBehindSimulation(doc: GumroadUserDoc): BillingId | undefined {
   if (doc.gumroadSubscriptionId) return 'monthly';
-  return hasStudentPlus(doc) && doc.accessUntil ? fixedTermEndingAt(toDate(doc.accessUntil)) : undefined;
+  return hasPaidStatus(doc) && doc.accessUntil ? fixedTermEndingAt(toDate(doc.accessUntil)) : undefined;
 }
 
-function hasStudentPlus({ status }: GumroadUserDoc): boolean {
+function hasPaidStatus({ status }: GumroadUserDoc): boolean {
   return status === 'paid' || status === 'pending_cancellation';
 }
 
 function billingOf(doc: GumroadUserDoc, product: string): BillingId | undefined {
   if (Object.hasOwn(PAID_SIMULATION_OFFERS, product)) return billingBehindSimulation(doc);
-  return FIXED_TERM_PRODUCTS[product] ?? (product || hasStudentPlus(doc) ? 'monthly' : undefined);
+  return FIXED_TERM_PRODUCTS[product] ?? (product || hasPaidStatus(doc) ? 'monthly' : undefined);
 }
 
 function subscriptionEnd(doc: GumroadUserDoc, product: string): Date {
@@ -110,7 +110,7 @@ function planAccess(doc: GumroadUserDoc): UserMigrationPlan['set'] {
   if (doc.billing) return {};
   const product = withoutSeller(doc.gumroadProduct ?? '');
   const billing = billingOf(doc, product);
-  if (hasStudentPlus(doc)) {
+  if (hasPaidStatus(doc)) {
     if (billing === 'monthly') {
       return { billing, status: 'pending_cancellation', accessUntil: subscriptionEnd(doc, product) };
     }

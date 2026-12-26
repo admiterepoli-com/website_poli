@@ -10,18 +10,19 @@
  * search engines do not index (scripts, stylesheets, preconnects) are listed, not failed.
  */
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, resolve } from 'node:path';
 import { load } from 'cheerio';
 import { chromium, type Browser } from 'playwright';
+import { prepareReference, REFERENCE } from './legacy-reference.ts';
+import { listFiles } from './list-files.ts';
+import { squash } from './seo-snapshot.ts';
 import { BASE_COMMIT, FIXED_TIME } from './visual.config.ts';
 
 const ROOT = resolve('.');
 const DIST = join(ROOT, 'dist');
-const REFERENCE = join(ROOT, '.visual', `reference-${BASE_COMMIT}`);
 const REPORT = join(ROOT, 'docs-port', 'seo-parity-report.md');
 
 /** Requests never needed to render the text: analytics and Firebase (both versions stay signed out). */
@@ -33,26 +34,6 @@ const BLOCKED = [
 ];
 
 const sha = (data: Buffer | string): string => createHash('sha256').update(data).digest('hex');
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
-
-function prepareReference(): void {
-  if (existsSync(join(REFERENCE, 'index.html'))) return;
-  mkdirSync(REFERENCE, { recursive: true });
-  for (const dir of ['legacy', 'public']) {
-    const tar = execFileSync('git', ['archive', BASE_COMMIT, dir], { maxBuffer: 1024 ** 3 });
-    execFileSync('tar', ['-x', '--strip-components=1', '-C', REFERENCE], { input: tar });
-  }
-}
-
-function walk(dir: string, base = dir): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...walk(full, base));
-    else out.push(relative(base, full));
-  }
-  return out.sort();
-}
 
 const htmlPages = (dir: string): string[] =>
   readdirSync(dir)
@@ -207,7 +188,7 @@ async function main(): Promise<void> {
   let assetCount = 0;
   const assetProblems: string[] = [];
   for (const dir of assetDirs) {
-    for (const file of walk(join(REFERENCE, dir))) {
+    for (const file of listFiles(join(REFERENCE, dir)).sort()) {
       if (file.endsWith('.DS_Store')) continue;
       assetCount += 1;
       const b = join(DIST, dir, file);

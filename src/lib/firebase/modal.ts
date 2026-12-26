@@ -202,6 +202,14 @@ export function openModal(): void {
   overlay?.classList.add('open');
 }
 
+/** Opens the modal and switches it to the Register tab on the next frame. */
+export function openModalOnRegister(): void {
+  openModal();
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('.auth-toggle-btn[data-tab="register"]')?.click();
+  });
+}
+
 export function closeModal(): void {
   const overlay: HTMLElement | null = document.getElementById('auth-modal-overlay');
   overlay?.classList.remove('open');

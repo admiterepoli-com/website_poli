@@ -55,6 +55,10 @@ export const STUDENT_PLUS_OFFERS = {
   },
 } as const satisfies Record<BillingId, StudentPlusOffer>;
 
+export function isBillingId(value: string | undefined): value is BillingId {
+  return value !== undefined && Object.hasOwn(STUDENT_PLUS_OFFERS, value);
+}
+
 /** Stripe lookup key of each billing option's price (docs/adr/0003-prices-by-lookup-key.md). */
 export const STUDENT_PLUS_LOOKUP_KEYS = {
   monthly: 'student_plus_monthly',

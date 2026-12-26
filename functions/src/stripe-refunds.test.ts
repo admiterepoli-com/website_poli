@@ -5,477 +5,216 @@ import type Stripe from 'stripe';
 
 import { findRefundedPurchase, type RefundLookupStripeClient } from './stripe-refunds.js';
 
-interface FakeSessionSpec {
+const UID = 'uid-1';
+const REFUNDED = 'pi_refunded';
+const OTHER_PAYMENT = 'pi_other';
+const ADMITERE = { billing: 'admitere' };
+const SIMULATION = { simulationId: 'simulation_test' };
+const ADMITERE_PURCHASE = { kind: 'fixed_term', uid: UID, billing: 'admitere' };
+const SIMULATION_PURCHASE = { kind: 'simulation', uid: UID, simulationId: 'simulation_test' };
+const LUNAR_PURCHASE = { kind: 'subscription', uid: UID, subscriptionId: 'sub_1' };
+
+interface FakePayment {
   id: string;
-  customer: string;
-  clientReferenceId: string | null;
-  paymentIntentId: string;
-  mode?: Stripe.Checkout.Session.Mode;
-  paymentStatus?: Stripe.Checkout.Session.PaymentStatus;
-  chargeRefunded?: boolean;
-  omitLatestCharge?: boolean;
-  metadata?: Record<string, string>;
+  metadata: Stripe.Metadata;
+  uid?: string | null;
+  charge?: { refunded: boolean } | null;
 }
 
-interface FakeInvoicePaymentSpec {
-  paymentIntentId: string;
-  invoice:
-    | { deleted: true }
-    | {
-        deleted?: false;
-        subscriptionId?: string | null;
-        uid?: string | null;
-      };
-}
+type FakeInvoice =
+  | { deleted: true }
+  | { parent: { subscription_details: { subscription: string; metadata: Stripe.Metadata } } };
 
-function makeCharge(overrides: {
-  id?: string;
-  paymentIntent?: string | { id: string } | null;
-  customer?: string | { id: string } | null;
-}): Stripe.Charge {
+const LUNAR_INVOICE: FakeInvoice = {
+  parent: { subscription_details: { subscription: 'sub_1', metadata: { uid: UID } } },
+};
+
+function buildSession({
+  id,
+  metadata,
+  uid = UID,
+  charge = { refunded: true },
+}: FakePayment): Stripe.Checkout.Session {
   return {
-    id: overrides.id ?? 'ch_test_1',
-    object: 'charge',
-    payment_intent: overrides.paymentIntent === undefined ? 'pi_test_1' : overrides.paymentIntent,
-    customer: overrides.customer === undefined ? 'cus_test_1' : overrides.customer,
-  } as unknown as Stripe.Charge;
-}
-
-function toStripeSession(spec: FakeSessionSpec): Stripe.Checkout.Session {
-  const mode = spec.mode ?? 'payment';
-  return {
-    id: spec.id,
-    object: 'checkout.session',
-    mode,
-    status: 'complete',
-    customer: spec.customer,
-    client_reference_id: spec.clientReferenceId,
-    payment_status: spec.paymentStatus ?? 'paid',
-    metadata: spec.metadata ?? {},
-    payment_intent:
-      mode === 'subscription'
-        ? null
-        : {
-            id: spec.paymentIntentId,
-            object: 'payment_intent',
-            latest_charge: spec.omitLatestCharge
-              ? undefined
-              : {
-                  id: `ch_${spec.paymentIntentId}`,
-                  object: 'charge',
-                  refunded: spec.chargeRefunded ?? false,
-                },
-          },
+    client_reference_id: uid,
+    payment_status: 'paid',
+    metadata,
+    payment_intent: { id, latest_charge: charge },
   } as unknown as Stripe.Checkout.Session;
 }
 
-function toStripeInvoicePayment(spec: FakeInvoicePaymentSpec): Stripe.InvoicePayment {
-  const invoice = spec.invoice.deleted
-    ? { id: 'in_deleted', object: 'invoice', deleted: true }
-    : {
-        id: 'in_test_1',
-        object: 'invoice',
-        parent: {
-          subscription_details: {
-            subscription: spec.invoice.subscriptionId ?? null,
-            metadata: spec.invoice.uid ? { uid: spec.invoice.uid } : {},
-          },
-        },
-      };
-  return {
-    id: `inpay_${spec.paymentIntentId}`,
-    object: 'invoice_payment',
-    invoice,
-  } as unknown as Stripe.InvoicePayment;
-}
-
-function makeFakeStripe(options: {
-  sessions?: FakeSessionSpec[];
-  invoicePayments?: FakeInvoicePaymentSpec[];
-  deletedCustomers?: string[];
+function makeRefundLookup({
+  payments = [],
+  invoice,
+  customerListError,
+}: {
+  payments?: FakePayment[];
+  invoice?: FakeInvoice;
   customerListError?: Error;
-}): {
-  stripe: RefundLookupStripeClient;
-  sessionListCalls: Stripe.Checkout.SessionListParams[];
-  invoicePaymentListCalls: Stripe.InvoicePaymentListParams[];
-} {
-  const sessions = options.sessions ?? [];
-  const invoicePayments = options.invoicePayments ?? [];
-  const deletedCustomers = new Set(options.deletedCustomers ?? []);
-  const sessionListCalls: Stripe.Checkout.SessionListParams[] = [];
-  const invoicePaymentListCalls: Stripe.InvoicePaymentListParams[] = [];
-
+}) {
+  const sessionLists: Stripe.Checkout.SessionListParams[] = [];
   const stripe: RefundLookupStripeClient = {
     checkout: {
       sessions: {
         list: async (params) => {
-          sessionListCalls.push(params);
-          if (params.customer && options.customerListError) {
-            throw options.customerListError;
-          }
-          if (params.customer && deletedCustomers.has(params.customer)) {
-            const err = new Error(`No such customer: '${params.customer}'`) as Error & {
-              code?: string;
-              statusCode?: number;
-            };
-            err.code = 'resource_missing';
-            err.statusCode = 400;
-            throw err;
-          }
-          const filtered = sessions.filter((session) => {
-            if (params.payment_intent && session.paymentIntentId !== params.payment_intent) return false;
-            if (params.customer && session.customer !== params.customer) return false;
-            return true;
-          });
-          return { data: filtered.map(toStripeSession) };
+          sessionLists.push(params);
+          if (params.customer && customerListError) throw customerListError;
+          const listed = params.customer
+            ? payments
+            : payments.filter(({ id }) => id === params.payment_intent);
+          const sessions = listed.map(buildSession);
+          if (params.expand?.includes('data.payment_intent.latest_charge')) return { data: sessions };
+          return {
+            data: sessions.map((session, index) => ({
+              ...session,
+              payment_intent: listed[index]?.id ?? null,
+            })),
+          };
         },
       },
     },
     invoicePayments: {
-      list: async (params) => {
-        invoicePaymentListCalls.push(params);
-        const pi = params.payment?.payment_intent;
-        const filtered = invoicePayments.filter((entry) => !pi || entry.paymentIntentId === pi);
-        return { data: filtered.map(toStripeInvoicePayment) };
+      list: async ({ payment, expand }) => {
+        assert.deepEqual(payment, { type: 'payment_intent', payment_intent: REFUNDED });
+        assert.deepEqual(expand, ['data.invoice']);
+        return { data: invoice ? [{ invoice } as unknown as Stripe.InvoicePayment] : [] };
       },
     },
   };
-
-  return { stripe, sessionListCalls, invoicePaymentListCalls };
+  const findPurchase = ({
+    paymentIntent = REFUNDED,
+    customer = 'cus_1',
+  }: { paymentIntent?: string | null; customer?: string | null } = {}) =>
+    findRefundedPurchase(stripe, { payment_intent: paymentIntent, customer } as Stripe.Charge);
+  return { findPurchase, sessionLists };
 }
 
 describe('findRefundedPurchase', () => {
-  it('resolves a Fixed-term plan purchase from its Checkout Session', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_adm_1',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-adm',
-          paymentIntentId: 'pi_adm_1',
-          chargeRefunded: true,
-          metadata: { billing: 'admitere' },
-        },
+  const cases: Array<{
+    name: string;
+    payments?: FakePayment[];
+    invoice?: FakeInvoice;
+    expected: object | null;
+  }> = [
+    {
+      name: 'finds a Fixed-term plan by its Checkout Session',
+      payments: [{ id: REFUNDED, metadata: ADMITERE }],
+      expected: ADMITERE_PURCHASE,
+    },
+    {
+      name: 'finds a simulation by its Checkout Session',
+      payments: [{ id: REFUNDED, metadata: SIMULATION }],
+      expected: SIMULATION_PURCHASE,
+    },
+    {
+      name: 'finds a Lunar renewal, which has no Checkout Session, by its invoice',
+      invoice: LUNAR_INVOICE,
+      expected: LUNAR_PURCHASE,
+    },
+    {
+      name: 'finds a first Lunar payment by its invoice, not by its Checkout Session',
+      payments: [{ id: REFUNDED, metadata: { billing: 'monthly' } }],
+      invoice: LUNAR_INVOICE,
+      expected: LUNAR_PURCHASE,
+    },
+    {
+      name: 'finds nothing while another payment for the same simulation is kept',
+      payments: [
+        { id: REFUNDED, metadata: SIMULATION },
+        { id: OTHER_PAYMENT, metadata: SIMULATION, charge: { refunded: false } },
       ],
+      expected: null,
+    },
+    {
+      name: 'finds nothing while another payment for the same Fixed-term plan is kept',
+      payments: [
+        { id: REFUNDED, metadata: ADMITERE },
+        { id: OTHER_PAYMENT, metadata: ADMITERE, charge: { refunded: false } },
+      ],
+      expected: null,
+    },
+    {
+      name: 'finds the purchase when its duplicate was refunded too',
+      payments: [
+        { id: REFUNDED, metadata: ADMITERE },
+        { id: OTHER_PAYMENT, metadata: ADMITERE },
+      ],
+      expected: ADMITERE_PURCHASE,
+    },
+    {
+      name: 'finds the purchase when the kept payment is for something else',
+      payments: [
+        { id: REFUNDED, metadata: SIMULATION },
+        { id: OTHER_PAYMENT, metadata: ADMITERE, charge: { refunded: false } },
+      ],
+      expected: SIMULATION_PURCHASE,
+    },
+    {
+      name: 'finds the purchase when its duplicate has no charge',
+      payments: [
+        { id: REFUNDED, metadata: SIMULATION },
+        { id: OTHER_PAYMENT, metadata: SIMULATION, charge: null },
+      ],
+      expected: SIMULATION_PURCHASE,
+    },
+    {
+      name: 'finds nothing for a Checkout Session without an account',
+      payments: [{ id: REFUNDED, metadata: ADMITERE, uid: null }],
+      expected: null,
+    },
+    {
+      name: 'finds nothing for an unknown product',
+      payments: [{ id: REFUNDED, metadata: { billing: 'unknown' } }],
+      expected: null,
+    },
+    { name: 'finds nothing for a deleted invoice', invoice: { deleted: true }, expected: null },
+  ];
+  for (const { name, expected, ...stripeState } of cases) {
+    it(name, async () => {
+      assert.deepEqual(await makeRefundLookup(stripeState).findPurchase(), expected);
     });
+  }
 
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_adm_1', customer: 'cus_1' }),
-    );
-    assert.deepEqual(result, { kind: 'fixed_term', uid: 'uid-adm', billing: 'admitere' });
+  it('finds nothing for a charge without a payment', async () => {
+    const { findPurchase, sessionLists } = makeRefundLookup({});
+    assert.equal(await findPurchase({ paymentIntent: null }), null);
+    assert.deepEqual(sessionLists, []);
   });
 
-  it('resolves a Simulation purchase from its Checkout Session', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_sim_1',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-sim',
-          paymentIntentId: 'pi_sim_1',
-          chargeRefunded: true,
-          metadata: { simulationId: 'simulation_test' },
-        },
-      ],
+  it('finds the purchase of a charge without a Customer from its own Checkout Session', async () => {
+    const { findPurchase, sessionLists } = makeRefundLookup({
+      payments: [{ id: REFUNDED, metadata: ADMITERE }],
     });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_sim_1', customer: 'cus_1' }),
-    );
-    assert.deepEqual(result, { kind: 'simulation', uid: 'uid-sim', simulationId: 'simulation_test' });
+    assert.deepEqual(await findPurchase({ customer: null }), ADMITERE_PURCHASE);
+    assert.deepEqual(sessionLists, [{ payment_intent: REFUNDED, limit: 1 }]);
   });
 
-  it('resolves a Lunar subscription payment through invoicePayments when no one-time session matches', async () => {
-    const { stripe } = makeFakeStripe({
-      invoicePayments: [
-        {
-          paymentIntentId: 'pi_sub_1',
-          invoice: { subscriptionId: 'sub_lunar_1', uid: 'uid-sub' },
-        },
-      ],
+  it("looks for other payments among the Customer's 100 latest completed Checkout Sessions", async () => {
+    const { findPurchase, sessionLists } = makeRefundLookup({
+      payments: [{ id: REFUNDED, metadata: ADMITERE }],
     });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_sub_1', customer: 'cus_1' }),
-    );
-    assert.deepEqual(result, { kind: 'subscription', uid: 'uid-sub', subscriptionId: 'sub_lunar_1' });
+    await findPurchase();
+    assert.deepEqual(sessionLists[1], {
+      customer: 'cus_1',
+      status: 'complete',
+      limit: 100,
+      expand: ['data.payment_intent.latest_charge'],
+    });
   });
 
-  it('returns null when another unrefunded payment still covers the same one-time purchase', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_sim_refunded',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-dup',
-          paymentIntentId: 'pi_sim_1',
-          chargeRefunded: true,
-          metadata: { simulationId: 'simulation_test' },
-        },
-        {
-          id: 'cs_sim_kept',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-dup',
-          paymentIntentId: 'pi_sim_2',
-          chargeRefunded: false,
-          metadata: { simulationId: 'simulation_test' },
-        },
-      ],
+  it('finds the purchase of a Customer deleted in Stripe', async () => {
+    const { findPurchase } = makeRefundLookup({
+      payments: [{ id: REFUNDED, metadata: ADMITERE }],
+      customerListError: Object.assign(new Error('No such customer'), { code: 'resource_missing' }),
     });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_sim_1', customer: 'cus_1' }),
-    );
-    assert.equal(result, null);
+    assert.deepEqual(await findPurchase(), ADMITERE_PURCHASE);
   });
 
-  it('returns the purchase when a duplicate session for the same purchase was also refunded', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_adm_1',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-dup',
-          paymentIntentId: 'pi_adm_1',
-          chargeRefunded: true,
-          metadata: { billing: 'admitere' },
-        },
-        {
-          id: 'cs_adm_2',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-dup',
-          paymentIntentId: 'pi_adm_2',
-          chargeRefunded: true,
-          metadata: { billing: 'admitere' },
-        },
-      ],
+  it('passes on any other Stripe failure', async () => {
+    const { findPurchase } = makeRefundLookup({
+      payments: [{ id: REFUNDED, metadata: ADMITERE }],
+      customerListError: new Error('Stripe is unavailable'),
     });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_adm_2', customer: 'cus_1' }),
-    );
-    assert.deepEqual(result, { kind: 'fixed_term', uid: 'uid-dup', billing: 'admitere' });
-  });
-
-  it('does not treat an unrefunded payment for a different purchase as covering the refunded one', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_sim_1',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-diff',
-          paymentIntentId: 'pi_sim_1',
-          chargeRefunded: true,
-          metadata: { simulationId: 'simulation_test' },
-        },
-        {
-          id: 'cs_adm_1',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-diff',
-          paymentIntentId: 'pi_adm_1',
-          chargeRefunded: false,
-          metadata: { billing: 'admitere' },
-        },
-      ],
-    });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_sim_1', customer: 'cus_1' }),
-    );
-    assert.deepEqual(result, { kind: 'simulation', uid: 'uid-diff', simulationId: 'simulation_test' });
-  });
-
-  it('returns null when payment_intent is missing, metadata is unknown, or the invoice is deleted', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_no_uid',
-          customer: 'cus_1',
-          clientReferenceId: null,
-          paymentIntentId: 'pi_no_uid',
-          chargeRefunded: true,
-          metadata: { billing: 'admitere' },
-        },
-        {
-          id: 'cs_unknown',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-1',
-          paymentIntentId: 'pi_unknown',
-          chargeRefunded: true,
-          metadata: { billing: 'monthly' },
-        },
-      ],
-      invoicePayments: [{ paymentIntentId: 'pi_deleted_inv', invoice: { deleted: true } }],
-    });
-
-    assert.equal(await findRefundedPurchase(stripe, makeCharge({ paymentIntent: null })), null);
-    assert.equal(
-      await findRefundedPurchase(stripe, makeCharge({ paymentIntent: 'pi_no_uid', customer: 'cus_1' })),
-      null,
-    );
-    assert.equal(
-      await findRefundedPurchase(stripe, makeCharge({ paymentIntent: 'pi_unknown', customer: 'cus_1' })),
-      null,
-    );
-    assert.equal(
-      await findRefundedPurchase(stripe, makeCharge({ paymentIntent: 'pi_deleted_inv', customer: 'cus_1' })),
-      null,
-    );
-  });
-
-  it('still resolves a Lunar subscription refund when the Stripe customer was deleted', async () => {
-    const { stripe } = makeFakeStripe({
-      deletedCustomers: ['cus_deleted'],
-      invoicePayments: [
-        {
-          paymentIntentId: 'pi_sub_del',
-          invoice: { subscriptionId: 'sub_del_1', uid: 'uid-del-sub' },
-        },
-      ],
-    });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_sub_del', customer: 'cus_deleted' }),
-    );
-    assert.deepEqual(result, { kind: 'subscription', uid: 'uid-del-sub', subscriptionId: 'sub_del_1' });
-  });
-
-  it('still resolves a one-time purchase refund when the Stripe customer was deleted', async () => {
-    const { stripe } = makeFakeStripe({
-      deletedCustomers: ['cus_deleted'],
-      sessions: [
-        {
-          id: 'cs_adm_del',
-          customer: 'cus_deleted',
-          clientReferenceId: 'uid-del-adm',
-          paymentIntentId: 'pi_adm_del',
-          chargeRefunded: true,
-          metadata: { billing: 'admitere' },
-        },
-      ],
-    });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_adm_del', customer: 'cus_deleted' }),
-    );
-    assert.deepEqual(result, { kind: 'fixed_term', uid: 'uid-del-adm', billing: 'admitere' });
-  });
-
-  it('falls back to invoicePayments for a first Lunar payment that has a Checkout Session', async () => {
-    const { stripe, sessionListCalls, invoicePaymentListCalls } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_sub_first',
-          customer: 'cus_lunar',
-          clientReferenceId: 'uid-lunar-first',
-          paymentIntentId: 'pi_lunar_first',
-          mode: 'subscription',
-          metadata: { billing: 'monthly' },
-        },
-      ],
-      invoicePayments: [
-        {
-          paymentIntentId: 'pi_lunar_first',
-          invoice: { subscriptionId: 'sub_lunar_first', uid: 'uid-lunar-first' },
-        },
-      ],
-    });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_lunar_first', customer: 'cus_lunar' }),
-    );
-    assert.deepEqual(result, {
-      kind: 'subscription',
-      uid: 'uid-lunar-first',
-      subscriptionId: 'sub_lunar_first',
-    });
-    assert.equal(sessionListCalls.length, 1);
-    assert.deepEqual(sessionListCalls[0], { payment_intent: 'pi_lunar_first', limit: 1 });
-    assert.equal(invoicePaymentListCalls.length, 1);
-  });
-
-  it('resolves a one-time purchase without listing customer sessions when charge.customer is null', async () => {
-    const { stripe, sessionListCalls } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_no_cus',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-no-cus',
-          paymentIntentId: 'pi_no_cus',
-          chargeRefunded: true,
-          metadata: { billing: 'preadmitere' },
-        },
-      ],
-    });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_no_cus', customer: null }),
-    );
-    assert.deepEqual(result, { kind: 'fixed_term', uid: 'uid-no-cus', billing: 'preadmitere' });
-    assert.equal(sessionListCalls.length, 1);
-  });
-
-  it('rethrows non-resource_missing errors when listing customer sessions', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_transient',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-transient',
-          paymentIntentId: 'pi_transient',
-          chargeRefunded: true,
-          metadata: { billing: 'admitere' },
-        },
-      ],
-      customerListError: new Error('Stripe API temporarily unavailable'),
-    });
-
-    await assert.rejects(
-      () => findRefundedPurchase(stripe, makeCharge({ paymentIntent: 'pi_transient', customer: 'cus_1' })),
-      /Stripe API temporarily unavailable/,
-    );
-  });
-
-  it('ignores a sibling session whose expanded payment_intent has no latest_charge', async () => {
-    const { stripe } = makeFakeStripe({
-      sessions: [
-        {
-          id: 'cs_sim_refunded',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-undef-charge',
-          paymentIntentId: 'pi_sim_1',
-          chargeRefunded: true,
-          metadata: { simulationId: 'simulation_test' },
-        },
-        {
-          id: 'cs_sim_missing_charge',
-          customer: 'cus_1',
-          clientReferenceId: 'uid-undef-charge',
-          paymentIntentId: 'pi_sim_2',
-          omitLatestCharge: true,
-          metadata: { simulationId: 'simulation_test' },
-        },
-      ],
-    });
-
-    const result = await findRefundedPurchase(
-      stripe,
-      makeCharge({ paymentIntent: 'pi_sim_1', customer: 'cus_1' }),
-    );
-    assert.deepEqual(result, {
-      kind: 'simulation',
-      uid: 'uid-undef-charge',
-      simulationId: 'simulation_test',
-    });
+    await assert.rejects(findPurchase(), /Stripe is unavailable/);
   });
 });

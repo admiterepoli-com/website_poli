@@ -22,6 +22,7 @@ import {
   closeModal,
   friendlyError,
   openModal,
+  openModalOnRegister,
   showError,
   showStep,
   type AuthPanelId,
@@ -139,14 +140,6 @@ export function updateNavButton(user: Pick<User, 'displayName' | 'email'> | null
 }
 
 /* ── Handlere: navbar, login, înregistrare, logout ───────────── */
-
-/** Opens the modal and switches it to the "Sign Up" tab. */
-function openModalOnRegister(): void {
-  openModal();
-  requestAnimationFrame(() => {
-    document.querySelector<HTMLElement>('.auth-toggle-btn[data-tab="register"]')?.click();
-  });
-}
 
 /** Email + password submit of one panel. `submit` does the Firebase call and the follow-up step. */
 function bindEmailSubmit(
