@@ -47,6 +47,18 @@ jobs:
         if: hashFiles('package.json') != ''
         run: npm run seo:check --if-present
 
+      - name: Install gitleaks (the version ./check runs locally)
+        env:
+          VERSION: 8.16.0
+          SHA256: f8d4fabedaeaabd2a3e7e7b96394b8ddeff0be32941a1719aedee08fc8678601
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
       - name: Unit tests
         if: hashFiles('package.json') != ''
         run: npm test --if-present
