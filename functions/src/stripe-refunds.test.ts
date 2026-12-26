@@ -64,7 +64,12 @@ function makeRefundLookup({
             : payments.filter(({ id }) => id === params.payment_intent);
           const sessions = listed.map(buildSession);
           if (params.expand?.includes('data.payment_intent.latest_charge')) return { data: sessions };
-          return { data: sessions.map((session, index) => ({ ...session, payment_intent: listed[index]?.id ?? null })) };
+          return {
+            data: sessions.map((session, index) => ({
+              ...session,
+              payment_intent: listed[index]?.id ?? null,
+            })),
+          };
         },
       },
     },
