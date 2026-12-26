@@ -4,13 +4,9 @@ import { parseEnv } from 'node:util';
 import type { Frame, Page } from '@playwright/test';
 import Stripe from 'stripe';
 
-import { signInForIdToken, signUpToPlanPicker, type BenchAccount } from './accounts';
-import { BENCH_PROJECT_ID, expect, getEmulatedUserDoc, readEmulatorPorts } from './fixtures';
+import { expect } from './fixtures';
 
-export const TEST_SIMULATION_ID = 'simulation_test';
-export const TEST_SIMULATION_PATH = '/simulare-test';
-
-export type Billing = 'monthly' | 'preadmitere' | 'admitere';
+type Billing = 'monthly' | 'preadmitere' | 'admitere';
 
 const BILLING_LABELS: Readonly<Record<Billing, string>> = {
   monthly: 'Lunar',
@@ -18,7 +14,7 @@ const BILLING_LABELS: Readonly<Record<Billing, string>> = {
   admitere: 'Admitere',
 };
 
-const CHECKOUT_URL = /^https:\/\/checkout\.stripe\.com\//;
+export const CHECKOUT_URL = /^https:\/\/checkout\.stripe\.com\//;
 
 export function readTestStripeClient(): Stripe {
   let key = process.env['STRIPE_SECRET_KEY'];
@@ -34,42 +30,13 @@ export function readTestStripeClient(): Stripe {
   return new Stripe(key);
 }
 
-export async function callCreateCheckoutSession(
-  { email }: Pick<BenchAccount, 'email'>,
-  payload: ({ billing: Billing } | { simulationId: string }) & { cancelPath: string },
-): Promise<{ status: number; url: string | undefined; errorStatus: string | undefined }> {
-  const { functions } = readEmulatorPorts();
-  const res = await fetch(
-    `http://127.0.0.1:${functions}/${BENCH_PROJECT_ID}/us-central1/createCheckoutSession`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${await signInForIdToken(email)}`,
-      },
-      body: JSON.stringify({ data: payload }),
-    },
-  );
-  const body = (await res.json()) as { result?: { url?: string }; error?: { status?: string } };
-  return { status: res.status, url: body.result?.url, errorStatus: body.error?.status };
-}
-
-export async function startStudentPlusCheckout(page: Page, billing: Billing): Promise<void> {
+export async function buyFromPlanPicker(page: Page, billing: Billing): Promise<void> {
   await page
     .locator('#plan-toggle')
     .getByRole('button', { name: BILLING_LABELS[billing], exact: true })
     .click();
   await page.locator('.plan-card[data-plan="student-plus"]').click();
   await page.getByRole('button', { name: 'Începe acum' }).click();
-  await page.waitForURL(CHECKOUT_URL, { timeout: 30_000 });
-}
-
-export async function startTestSimulationCheckout(page: Page): Promise<void> {
-  await page
-    .locator('#exam-gate')
-    .getByRole('button', { name: /Cumpără/i })
-    .first()
-    .click();
   await page.waitForURL(CHECKOUT_URL, { timeout: 30_000 });
 }
 
@@ -108,12 +75,8 @@ export async function fillStripeCard(frame: Frame, cardNumber: string): Promise<
   }
 }
 
-export function withdrawalConsentCheckbox(frame: Frame) {
-  return frame.getByRole('checkbox', { name: /Termenii și condițiile/i });
-}
-
 export async function tickWithdrawalConsent(frame: Frame): Promise<void> {
-  const consentCheckbox = withdrawalConsentCheckbox(frame);
+  const consentCheckbox = frame.getByRole('checkbox', { name: /Termenii și condițiile/i });
   await expect(consentCheckbox).toBeVisible({ timeout: 15_000 });
   await expect
     .poll(
@@ -139,40 +102,4 @@ export async function completeCheckoutWith4242(page: Page, returnUrlPattern: Reg
   await tickWithdrawalConsent(frame);
   await submitStripeCheckout(frame);
   await page.waitForURL(returnUrlPattern, { timeout: 45_000 });
-}
-
-export interface StudentPlusPurchase extends BenchAccount {
-  customerId: string;
-  subscriptionId: string | undefined;
-}
-
-export async function signUpAndBuyStudentPlus(
-  page: Page,
-  billing: Billing,
-  label: string,
-): Promise<StudentPlusPurchase> {
-  const account = await signUpToPlanPicker(page, label);
-  await startStudentPlusCheckout(page, billing);
-  await completeCheckoutWith4242(page, /\/profil/);
-
-  let customerId = '';
-  let subscriptionId: string | undefined;
-  await expect
-    .poll(
-      async () => {
-        const fields = (await getEmulatedUserDoc(account.uid))?.fields;
-        customerId = fields?.['stripeCustomerId']?.stringValue ?? '';
-        subscriptionId = fields?.['stripeSubscriptionId']?.stringValue;
-        return {
-          status: fields?.['status']?.stringValue,
-          billing: fields?.['billing']?.stringValue,
-          hasCustomer: customerId.startsWith('cus_'),
-          hasSubscription: Boolean(subscriptionId?.startsWith('sub_')),
-        };
-      },
-      { timeout: 30_000, intervals: [500, 1000] },
-    )
-    .toEqual({ status: 'paid', billing, hasCustomer: true, hasSubscription: billing === 'monthly' });
-
-  return { ...account, customerId, subscriptionId };
 }

@@ -13,7 +13,7 @@ const BLOCKED = [
 ];
 
 export const BENCH_PROJECT_ID = 'demo-admiterepoli';
-export const BENCH_DATABASE_ID = 'admiterepoli';
+const BENCH_DATABASE_ID = 'admiterepoli';
 
 export interface EmulatorPorts {
   auth: number;
@@ -61,28 +61,52 @@ export async function findAuthUidByEmail(email: string): Promise<string | null> 
   return match?.localId ?? null;
 }
 
-export interface FirestoreDocResponse {
-  name?: string;
-  fields?: Record<
-    string,
-    {
-      stringValue?: string;
-      booleanValue?: boolean;
-      timestampValue?: string;
-      arrayValue?: { values?: Array<{ stringValue?: string }> };
-    }
-  >;
+export type FirestoreValue =
+  | { stringValue: string }
+  | { nullValue: null }
+  | { timestampValue: string }
+  | { arrayValue: { values?: FirestoreValue[] } };
+
+type UserFieldValue = string | null | UserFieldValue[];
+
+function plainValue(value: FirestoreValue): UserFieldValue {
+  if ('arrayValue' in value) return (value.arrayValue.values ?? []).map(plainValue);
+  const [plain] = Object.values(value);
+  return plain ?? null;
 }
 
-export async function getEmulatedUserDoc(uid: string): Promise<FirestoreDocResponse | null> {
+function userDocUrl(uid: string): string {
   const { firestore } = readEmulatorPorts();
-  const res = await fetch(
-    `http://127.0.0.1:${firestore}/v1/projects/${BENCH_PROJECT_ID}/databases/${BENCH_DATABASE_ID}/documents/users/${uid}`,
-    { headers: { Authorization: 'Bearer owner' } },
-  );
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Firestore emulator returned ${res.status}`);
-  return (await res.json()) as FirestoreDocResponse;
+  return `http://127.0.0.1:${firestore}/v1/projects/${BENCH_PROJECT_ID}/databases/${BENCH_DATABASE_ID}/documents/users/${uid}`;
+}
+
+async function requestUserDoc(url: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Firestore emulator returned ${res.status}: ${await res.text()}`);
+  }
+  return res;
+}
+
+export async function readUserFields(uid: string): Promise<Record<string, UserFieldValue>> {
+  const res = await requestUserDoc(userDocUrl(uid));
+  if (res.status === 404) return {};
+  const { fields = {} } = (await res.json()) as { fields?: Record<string, FirestoreValue> };
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, plainValue(value)]));
+}
+
+export async function patchUserFields(uid: string, fields: Record<string, FirestoreValue>): Promise<void> {
+  const mask = Object.keys(fields)
+    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
+    .join('&');
+  await requestUserDoc(`${userDocUrl(uid)}?${mask}`, { method: 'PATCH', body: JSON.stringify({ fields }) });
+}
+
+export async function deleteUserDoc(uid: string): Promise<void> {
+  await requestUserDoc(userDocUrl(uid), { method: 'DELETE' });
 }
 
 export const test = base.extend({
