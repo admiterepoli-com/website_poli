@@ -75,7 +75,7 @@ function makeRefundLookup({
     },
     invoicePayments: {
       list: async ({ payment, expand }) => {
-        assert.equal(payment?.payment_intent, REFUNDED);
+        assert.deepEqual(payment, { type: 'payment_intent', payment_intent: REFUNDED });
         assert.deepEqual(expand, ['data.invoice']);
         return { data: invoice ? [{ invoice } as unknown as Stripe.InvoicePayment] : [] };
       },
@@ -187,6 +187,19 @@ describe('findRefundedPurchase', () => {
     });
     assert.deepEqual(await findPurchase({ customer: null }), ADMITERE_PURCHASE);
     assert.deepEqual(sessionLists, [{ payment_intent: REFUNDED, limit: 1 }]);
+  });
+
+  it("looks for other payments among the Customer's 100 latest completed Checkout Sessions", async () => {
+    const { findPurchase, sessionLists } = makeRefundLookup({
+      payments: [{ id: REFUNDED, metadata: ADMITERE }],
+    });
+    await findPurchase();
+    assert.deepEqual(sessionLists[1], {
+      customer: 'cus_1',
+      status: 'complete',
+      limit: 100,
+      expand: ['data.payment_intent.latest_charge'],
+    });
   });
 
   it('finds the purchase of a Customer deleted in Stripe', async () => {

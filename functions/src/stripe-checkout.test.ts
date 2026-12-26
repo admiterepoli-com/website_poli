@@ -116,6 +116,7 @@ describe('handleCreateCheckoutSession', () => {
     ['\\\\evil.example/phish', `${SITE_ORIGIN}/`],
     ['https://admiterepoli.com.evil.example/phish', `${SITE_ORIGIN}/`],
     ['javascript:alert(1)', `${SITE_ORIGIN}/`],
+    ['http://[', `${SITE_ORIGIN}/`],
   ]) {
     it(`cancelling returns to ${cancelUrl} for cancelPath ${cancelPath}`, async () => {
       const { session } = await buy({ billing: 'preadmitere', cancelPath });
