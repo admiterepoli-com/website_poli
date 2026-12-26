@@ -12,6 +12,9 @@
  *   npm run visual -- --states           only the dynamic states (open menu, modal, dropdowns)
  *   npm run visual -- --keep <slug>      also save the screenshots when the page passes
  *
+ * The legacy pages are served with the approved differences of visual.approved.ts
+ * applied: the few places where the owner decided the port should look different.
+ *
  * Diff images are written to .visual/out/ (gitignored). Exit code 1 if any page
  * differs by more than MAX_DIFF_RATIO.
  *
@@ -26,7 +29,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, relative, resolve } from 'node:path';
 import pixelmatch from 'pixelmatch';
 import { chromium, type Browser, type Page } from 'playwright';
 import { PNG } from 'pngjs';
@@ -41,6 +44,7 @@ import {
   SETTLE_MS,
   VIEWPORTS,
 } from './visual.config.ts';
+import { approvedPage, approvedScript } from './visual.approved.ts';
 
 const ROOT = resolve('.');
 const WORK = join(ROOT, '.visual');
@@ -73,8 +77,22 @@ function prepareReference(): void {
   }
 }
 
+/** Changes the text of a served file; `name` is its path relative to the site root. */
+type Transform = (name: string, text: string) => string;
+
+/** The approved differences, applied to the legacy pages and scripts as they are served. */
+const approved: Transform = (name, text) =>
+  name.endsWith('.html') ? approvedPage(name.replace(/\.html$/, ''), text) : approvedScript(name, text);
+
+/** Applies the approved differences to every legacy page up front, so an entry that no longer fits stops the run. */
+function checkApproved(): void {
+  for (const name of readdirSync(REFERENCE)) {
+    if (/\.(html|js)$/.test(name)) approved(name, readFileSync(join(REFERENCE, name), 'utf8'));
+  }
+}
+
 /** Static file server with GitHub Pages style clean URLs. */
-function serve(dir: string): Promise<Server> {
+function serve(dir: string, transform?: Transform): Promise<Server> {
   const server = createServer((req, res) => {
     const pathname = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
     const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
@@ -86,7 +104,11 @@ function serve(dir: string): Promise<Server> {
       return;
     }
     res.setHeader('Content-Type', MIME[extname(file)] ?? 'application/octet-stream');
-    res.end(readFileSync(file));
+    res.end(
+      transform && /\.(html|js)$/.test(file)
+        ? transform(relative(dir, file), readFileSync(file, 'utf8'))
+        : readFileSync(file),
+    );
   });
   return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
 }
@@ -190,6 +212,21 @@ function scrollStops(maxY: number, viewportHeight: number): number[] {
   return [...stops].sort((a, b) => a - b);
 }
 
+const FREEZE_ID = 'visual-freeze';
+
+/** Turns off animations and transitions and hides PDF pixels. Does nothing if the page is navigating away. */
+async function freeze(page: Page): Promise<void> {
+  await page
+    .evaluate((id) => {
+      const style = document.createElement('style');
+      style.id = id;
+      style.textContent = `*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }
+      #pdfViewer canvas { visibility: hidden !important; }`;
+      document.head.append(style);
+    }, FREEZE_ID)
+    .catch(() => undefined);
+}
+
 async function capture(
   browser: Browser,
   url: string,
@@ -211,11 +248,10 @@ async function capture(
   const page = await context.newPage();
   await page.clock.install({ time: new Date(FIXED_TIME) });
   await page.goto(url, { waitUntil: 'load' });
-  await page.addStyleTag({
-    content: `*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }
-      #pdfViewer canvas { visibility: hidden !important; }`,
-  });
+  await freeze(page);
   await page.waitForLoadState('networkidle').catch(() => undefined);
+  // Signed-out /profil redirects to / around the load event, which drops the style with the old page.
+  if ((await page.locator(`#${FREEZE_ID}`).count()) === 0) await freeze(page);
   await page.clock.runFor(SETTLE_MS);
   await waitForAssets(page);
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -243,6 +279,9 @@ async function capture(
       await page.clock.runFor(500);
       await waitForAssets(page, true);
       await page.clock.runFor(100);
+      // Right after a scroll Chromium sometimes leaves a blurred card (backdrop-filter) unpainted, on
+      // either site. The first screenshot makes it draw the frame; the second one is compared.
+      await page.screenshot({ animations: 'disabled' });
       shots.push({
         name: `scroll-${y}`,
         png: PNG.sync.read(await page.screenshot({ animations: 'disabled' })),
@@ -343,10 +382,11 @@ async function main(): Promise<void> {
   }
 
   prepareReference();
+  checkApproved();
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
 
-  const [legacyServer, portServer] = await Promise.all([serve(REFERENCE), serve(DIST)]);
+  const [legacyServer, portServer] = await Promise.all([serve(REFERENCE, approved), serve(DIST)]);
   const browser = await chromium.launch();
   const results: Result[] = [];
   const keep = args.includes('--keep');
