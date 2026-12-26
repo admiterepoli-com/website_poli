@@ -4,32 +4,27 @@
  * subscription / one-time-payment notes for paid ones.
  *
  * The injected HTML is byte-identical to the legacy one; do not reformat the template literals.
- * Prices and Gumroad products come from `STUDENT_PLUS_OFFERS` instead of being written out again;
+ * Prices come from `STUDENT_PLUS_OFFERS` instead of being written out again;
  * the resulting text is the legacy text.
  */
 import type { Timestamp } from 'firebase/firestore';
-import type { User } from 'firebase/auth';
 
 import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import type { BillingId, UserDoc } from '../../types/firestore';
-import { escHtml, formatRoDate, paidPlanOf, type PaidPlan } from './format';
+import { hasStudentPlus } from '../../lib/firebase/access';
+import { buyStudentPlus } from '../../lib/firebase/student-plus-checkout';
+import { formatRoDate, paidPlanOfUser } from './format';
 
 const { monthly, preadmitere, admitere } = STUDENT_PLUS_OFFERS;
 
-const PAID_PLAN_INFO: Record<PaidPlan, { name: string; price: string }> = {
+const PAID_PLAN_INFO: Record<BillingId, { name: string; price: string }> = {
   monthly: { name: 'Student Plus · Lunar', price: `${monthly.price} RON / lună` },
   preadmitere: {
     name: 'Student Plus · Până la Preadmitere',
     price: `${preadmitere.price} RON · plată unică`,
   },
   admitere: { name: 'Student Plus · Până la Admitere', price: `${admitere.price} RON · plată unică` },
-  'legacy-3m': { name: 'Student Plus · 3 luni', price: 'plată unică' },
 };
-
-/** Gumroad checkout prefilled with the account email (no return URL, as on the legacy page). */
-function checkoutUrl(billing: BillingId, email: string | null): string {
-  return `${STUDENT_PLUS_OFFERS[billing].gumroadUrl}?wanted=true&email=${encodeURIComponent(String(email))}`;
-}
 
 /** Student Plus price shown in the comparison for each position of the billing toggle. */
 const PRICE_LABELS: Record<BillingId, string> = {
@@ -42,16 +37,51 @@ function isBillingId(value: string | undefined): value is BillingId {
   return value === 'monthly' || value === 'preadmitere' || value === 'admitere';
 }
 
-export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): void {
+export function renderCheckoutMessage(message: string): void {
+  const container = document.getElementById('profile-plan-content');
+  if (!container) return;
+  const text = document.createElement('p');
+  text.className = 'profile-muted';
+  text.setAttribute('role', 'status');
+  text.textContent = message;
+  container.replaceChildren(text);
+}
+
+function manageControlHtml(userData: UserDoc<Timestamp>, isSubscription: boolean): string {
+  if (!userData.stripeCustomerId) return '';
+  return `
+        <button class="profile-btn-secondary" id="btn-open-portal" style="margin-top:0.75rem">${isSubscription ? 'Gestionează abonamentul' : 'Vezi plățile'}</button>
+        <p class="profile-feedback error" id="portal-feedback" role="alert"></p>`;
+}
+
+function bindPortalButton(): void {
+  const button = document.getElementById('btn-open-portal');
+  const feedback = document.getElementById('portal-feedback');
+  if (!(button instanceof HTMLButtonElement) || !feedback) return;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    feedback.textContent = '';
+    try {
+      const { openCustomerPortal } = await import('../../lib/firebase/checkout');
+      await openCustomerPortal();
+    } catch (e) {
+      console.error('[Profile] Portalul de plăți nu s-a deschis:', e);
+      feedback.textContent = 'Nu am putut deschide pagina de gestionare. Încearcă din nou.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+export function renderPlanSection(userData: UserDoc<Timestamp>): void {
   const container = document.getElementById('profile-plan-content');
   if (!container) return;
 
   const isTrial = userData.status === 'trial';
   const isTrialPending = userData.status === 'trial_pending';
-  const isPaid = userData.status === 'paid' || userData.status === 'pending_cancellation';
+  const isPaid = hasStudentPlus(userData);
   const isPendingCancellation = userData.status === 'pending_cancellation';
-  const product = (isPaid && userData.gumroadProduct) || '';
-  const paidPlan = paidPlanOf(product);
+  const paidPlan = paidPlanOfUser(userData);
   const planName = isPaid ? PAID_PLAN_INFO[paidPlan].name : 'Standard';
   const planPrice = PAID_PLAN_INFO[paidPlan].price;
   const accessUntilDate =
@@ -67,8 +97,6 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
     const badgeText = isTrialPending ? 'În așteptare' : 'Activ';
     const badgeStyle = isTrialPending ? 'background:var(--gold);color:#222' : '';
 
-    const upgradeUrl = checkoutUrl('monthly', user.email);
-
     container.innerHTML = `
       <div class="profile-plan-current">
         Planul tău actual: <strong>Trial Simulare</strong>
@@ -78,12 +106,13 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
       <div style="margin-top:1.25rem">
         <p class="profile-label">Vrei acces permanent?</p>
         <p class="profile-muted">Fă upgrade la Student Plus pentru acces complet după expirarea trial-ului.</p>
-        <a class="profile-btn-upgrade" href="${escHtml(upgradeUrl)}" target="_blank" rel="noopener noreferrer"
-           style="margin-top:0.75rem;display:inline-block;text-decoration:none">
+        <button class="profile-btn-upgrade" id="btn-upgrade-trial" style="margin-top:0.75rem;line-height:inherit">
           Upgrade la Student Plus
-        </a>
+        </button>
       </div>
     `;
+    const trialUpgradeBtn = container.querySelector<HTMLButtonElement>('#btn-upgrade-trial');
+    trialUpgradeBtn?.addEventListener('click', () => void buyStudentPlus(trialUpgradeBtn, 'monthly'));
     return;
   }
 
@@ -94,11 +123,8 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
   ];
   const plusBenefits = ['Tot ce include Standard', 'Acces la toate resursele premium', 'Suport prioritar'];
 
-  const manageUrl = userData.gumroadSubscriptionId
-    ? `https://gumroad.com/subscriptions/${encodeURIComponent(userData.gumroadSubscriptionId)}/manage`
-    : null;
-
-  const isSubscription = !!userData.gumroadSubscriptionId;
+  const isSubscription = isPaid && userData.billing === 'monthly';
+  const manageControl = manageControlHtml(userData, isSubscription);
 
   const cancelSection = isPaid
     ? `
@@ -108,11 +134,13 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
           ? `
         <p class="profile-label">Gestionare abonament</p>
         ${
-          isPendingCancellation
-            ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${userData.pendingCancellationAt ? formatRoDate(new Date(userData.pendingCancellationAt)) : 'data din emailul Gumroad'}</strong>. Accesul rămâne activ până atunci.</p>`
-            : `<a class="profile-btn-secondary" href="${manageUrl}" target="_blank" rel="noopener noreferrer">Gestionează abonamentul</a>`
+          !accessUntilText
+            ? ''
+            : isPendingCancellation
+              ? `<p class="profile-muted" style="color:var(--gold)">Abonamentul tău va expira pe <strong>${accessUntilText}</strong>. Accesul rămâne activ până atunci.</p>`
+              : `<p class="profile-muted">Abonamentul se reînnoiește automat pe <strong>${accessUntilText}</strong>.</p>`
         }
-        <p class="profile-muted" style="margin-top:0.5rem">Pentru refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>
+        ${manageControl}
       `
           : `
         <p class="profile-label">Plată unică</p>
@@ -121,12 +149,19 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
             ? `Ai acces complet până pe <strong>${accessUntilText}</strong> inclusiv.`
             : 'Ai acces complet pe perioada planului cumpărat.'
         } Nu se reînnoiește automat.</p>
-        <p class="profile-muted" style="margin-top:0.5rem">Dacă dorești un refund în primele 14 zile, scrie-ne la <a class="profile-cancel-link" href="mailto:admiterepoli@gmail.com">admiterepoli@gmail.com</a>.</p>
+        ${manageControl}
       `
       }
     </div>
   `
-    : '';
+    : manageControl && userData.paidAt
+      ? `
+    <div class="profile-cancel-section">
+      <p class="profile-label">Plățile tale</p>
+      ${manageControl}
+    </div>
+  `
+      : '';
 
   const upgradeSection = isPaid
     ? ''
@@ -174,18 +209,19 @@ export function renderPlanSection(user: User, userData: UserDoc<Timestamp>): voi
     ${cancelSection}
   `;
 
-  if (!isPaid) bindPlanPicker(user, container);
+  if (!isPaid) bindPlanPicker(container);
+  bindPortalButton();
 }
 
 /** Plan picker of a free account: Standard / Student Plus columns and the billing toggle. */
-function bindPlanPicker(user: User, container: HTMLElement): void {
+function bindPlanPicker(container: HTMLElement): void {
   let billing: BillingId = 'monthly';
   let selectedPlan: 'standard' | 'plus' = 'standard';
 
   const cols = container.querySelectorAll<HTMLElement>('.profile-plan-col');
   const standardCol = cols[0];
   const plusCol = cols[1];
-  const upgradeBtn = document.getElementById('btn-upgrade-plan');
+  const upgradeBtn = container.querySelector<HTMLButtonElement>('#btn-upgrade-plan');
   const priceEl = document.getElementById('profile-plus-price');
   const slider = container.querySelector<HTMLElement>('#profile-billing-toggle .plan-toggle-slider');
   const toggleBtns = [...container.querySelectorAll<HTMLElement>('#profile-billing-toggle .plan-toggle-btn')];
@@ -225,6 +261,6 @@ function bindPlanPicker(user: User, container: HTMLElement): void {
 
   upgradeBtn.addEventListener('click', () => {
     if (selectedPlan !== 'plus') return;
-    window.open(checkoutUrl(billing, user.email), '_blank', 'noopener,noreferrer');
+    void buyStudentPlus(upgradeBtn, billing);
   });
 }

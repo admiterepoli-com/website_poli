@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Prepares a fresh worktree: dependencies, the Stripe CLI and the local Stripe test key.
+set -euo pipefail
+cd "$(dirname "$0")"
+# shellcheck source=/dev/null
+. ./.factory/lib.sh
+
+setup_node .
+setup_node functions
+setup_env . functions
+setup_stripe_cli
+setup_stripe_test_key functions

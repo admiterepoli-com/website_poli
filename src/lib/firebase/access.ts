@@ -9,8 +9,12 @@ import { PAID_STATUSES, type UserDoc } from '../../types/firestore';
 /** Statuses that unlock all premium content, as plain strings so any stored value can be looked up. */
 const paidStatuses: readonly string[] = PAID_STATUSES;
 
+export function hasStudentPlus(data: Pick<UserDoc, 'status'>): boolean {
+  return data.status === 'paid' || data.status === 'pending_cancellation';
+}
+
 /**
- * Whether the account may open the simulation `simId` (a Gumroad product permalink).
+ * Whether the account may open the simulation `simId` (its `purchasedSimulations` entry).
  *
  * - A paid status (`paid`, `pending_cancellation`, `trial`) unlocks everything.
  * - Otherwise the simulation must be listed in `purchasedSimulations`.

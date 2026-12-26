@@ -14,7 +14,6 @@ const plus: Lesson = {
 const ctx = (userLevel: CardContext['userLevel'], videoIds: Record<string, string> = {}): CardContext => ({
   userLevel,
   videoIds,
-  email: 'a+b@x.ro',
 });
 
 describe('canWatch', () => {
@@ -39,10 +38,11 @@ describe('buildCard', () => {
     expect(html).not.toContain('data-ev-open');
   });
 
-  it('puts the encoded Gumroad link with the email on the Plus lock', () => {
+  it('renders the Plus lock upgrade button without any external checkout URL', () => {
     const html = buildCard(plus, ctx('account'), 0);
-    const url = 'https://admiterepoli.gumroad.com/l/student-plus-lunar?wanted=true&email=a%2Bb%40x.ro';
-    expect(html).toContain(`data-upgrade-url="${encodeURIComponent(url)}"`);
+    expect(html).toContain('class="ev-lock is-plus"');
+    expect(html).toContain('>Upgrade acum</button>');
+    expect(html).not.toContain('data-upgrade-url');
   });
 
   it('opens only with a video id, and keeps the video id out of the attributes', () => {

@@ -598,6 +598,8 @@
         .ev-lock-ico { width: 28px; height: 28px; flex-shrink: 0; }
         .ev-lock.is-account .ev-lock-ico { color: #60a5fa; }
         .ev-lock.is-plus    .ev-lock-ico { color: #828df8; }
+        .ev-lock:has(.checkout-error) :is(.ev-lock-ico, .ev-lock-text) { display: none; }
+        .ev-lock .checkout-error { margin: 0; }
         .ev-lock-text {
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 0.8rem;

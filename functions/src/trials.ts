@@ -1,62 +1,68 @@
-// Scheduled jobs that downgrade users to "free".
-//
-// Ported from the legacy functions/index.js. The schedules, the queries, the
-// Firestore writes and the log lines are the same as before; only the types are new.
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import {
-  FieldValue,
-  getFirestore,
-  Timestamp,
-  type Firestore,
-  type UpdateData,
-} from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type UpdateData } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import type { UserDoc } from '../../shared/firestore.js';
-import { DATABASE_ID } from './gumroad.js';
+import { siteFirestore } from './firebase.js';
 
 /** An update to users/{uid}, as the admin SDK writes it. */
-type UserUpdate = UpdateData<UserDoc<Timestamp>>;
+export type UserUpdate = UpdateData<UserDoc<Timestamp>>;
+
+export interface ExpiryUserDocSnapshot {
+  readonly id: string;
+  readonly ref: unknown;
+  get(field: string): unknown;
+}
+
+export interface ExpiryWriteBatch {
+  update(ref: unknown, data: UserUpdate): unknown;
+  commit(): Promise<unknown>;
+}
+
+export interface ExpiryFirestore {
+  collection(path: 'users'): {
+    where(
+      field: 'accessUntil',
+      op: '<=',
+      value: Timestamp,
+    ): {
+      get(): Promise<{ readonly docs: readonly ExpiryUserDocSnapshot[] }>;
+    };
+  };
+  batch(): ExpiryWriteBatch;
+}
 
 /** Firestore batches accept at most 500 operations. */
 const BATCH_LIMIT = 500;
 
-// The app may already exist (gumroadWebhook initialises it lazily too), and a
-// second initializeApp() would throw.
-function usersDb(): Firestore {
-  const app = getApps().length === 0 ? initializeApp() : getApp();
-  return getFirestore(app, DATABASE_ID);
+function hasStudentPlus(user: ExpiryUserDocSnapshot): boolean {
+  const status = user.get('status');
+  return status === 'paid' || status === 'pending_cancellation';
 }
 
-// Expirare planuri fixe (preadmitere / admitere): zilnic la 00:10 ora României,
-// retrogradează la "free" userii plătiţi al căror accessUntil a trecut.
-// Interogare doar pe accessUntil (index single-field automat), filtrare status în cod,
-// ca să nu fie nevoie de index compus.
+/** Stripe ends these accounts itself, with `customer.subscription.deleted`. */
+function isStripeSubscription(user: ExpiryUserDocSnapshot): boolean {
+  return user.get('billing') === 'monthly' && Boolean(user.get('stripeSubscriptionId'));
+}
+
+export async function runExpireUsers(db: ExpiryFirestore, now: Timestamp = Timestamp.now()): Promise<number> {
+  // Filtering in code keeps the query on one field, so it needs no composite index.
+  const { docs } = await db.collection('users').where('accessUntil', '<=', now).get();
+  const expired = docs.filter((user) => hasStudentPlus(user) && !isStripeSubscription(user));
+
+  for (let i = 0; i < expired.length; i += BATCH_LIMIT) {
+    const batch = db.batch();
+    for (const user of expired.slice(i, i + BATCH_LIMIT)) {
+      batch.update(user.ref, { status: 'free', accessExpiredAt: FieldValue.serverTimestamp() });
+    }
+    await batch.commit();
+  }
+  return expired.length;
+}
+
 export const expireFixedTermUsers = onSchedule(
   { schedule: '10 0 * * *', timeZone: 'Europe/Bucharest' },
   async () => {
-    const db = usersDb();
-    const now = Timestamp.now();
-    const snap = await db.collection('users').where('accessUntil', '<=', now).get();
-
-    const expired = snap.docs.filter((d) => d.get('status') === 'paid');
-    if (expired.length === 0) {
-      console.log('[expireFixedTermUsers] Niciun plan fix de expirat.');
-      return;
-    }
-
-    // Batch-urile Firestore au limită de 500 de operaţii.
-    for (let i = 0; i < expired.length; i += BATCH_LIMIT) {
-      const batch = db.batch();
-      expired.slice(i, i + BATCH_LIMIT).forEach((d) => {
-        const update: UserUpdate = {
-          status: 'free',
-          accessExpiredAt: FieldValue.serverTimestamp(),
-        };
-        batch.update(d.ref, update);
-      });
-      await batch.commit();
-    }
-    console.log(`[expireFixedTermUsers] ${expired.length} useri retrogradaţi la free`);
+    const expiredCount = await runExpireUsers(siteFirestore());
+    console.log(`[expireFixedTermUsers] ${expiredCount} useri retrogradaţi la free`);
   },
 );

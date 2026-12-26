@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The gate every change passes: lint, types, format, build, tests, SEO parity, secrets.
+set -euo pipefail
+cd "$(dirname "$0")"
+# shellcheck source=/dev/null
+. ./.factory/lib.sh
+
+check_node .
+step "seo: parity with seo-baseline.json (.)" npm run --silent seo:check
+check_node functions
+check_secrets
+step "firestore: rules (.)" npm run --silent test:rules
+echo; echo "./check is green"

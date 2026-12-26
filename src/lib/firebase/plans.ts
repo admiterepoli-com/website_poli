@@ -1,7 +1,7 @@
 /**
  * Plans: the pricing buttons of the landing page and the plan picker (step 2 of the auth modal).
- * Extracted from `legacy/firebase-auth.js` (issue #22). Labels, class names, the Gumroad targets and
- * the fields written to Firestore are unchanged.
+ * Extracted from `legacy/firebase-auth.js` (issue #22). Labels, class names and the
+ * fields written to Firestore are unchanged.
  *
  * The plan picker markup is injected by `./modal`; this module only binds it and keeps the billing
  * toggle state (Lunar / Preadmitere / Admitere).
@@ -11,15 +11,11 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { auth, db } from './app';
-import { closeModal, showStep } from './modal';
-import { STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
+import { hasStudentPlus } from './access';
+import { clearError, closeModal, openModal, showPlanError, showStep } from './modal';
+import { STUDENT_PLUS_OFFERS } from '../../data/offers';
 import { errorInfo } from './errors';
-
-/* ── Preţuri şi linkuri Gumroad ───────────────────────────────── */
-
-// The prices and Gumroad products live in `src/data/offers.ts`, which `./modal` also reads.
-export { STANDARD_PLAN_PRICE, STUDENT_PLUS_OFFERS, studentPlusCheckoutUrl } from '../../data/offers';
-export type { StudentPlusOffer } from '../../data/offers';
+import { startStudentPlusCheckout } from './student-plus-checkout';
 
 function isBillingId(value: string | undefined): value is BillingId {
   return value !== undefined && Object.hasOwn(STUDENT_PLUS_OFFERS, value);
@@ -60,8 +56,7 @@ export async function updatePricingButtons(user: Pick<User, 'uid'> | null): Prom
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
       const data: UserDoc = snap.data();
-      const isPaid = data.status === 'paid' || data.status === 'pending_cancellation';
-      plan = isPaid ? 'student-plus' : 'standard';
+      plan = hasStudentPlus(data) ? 'student-plus' : 'standard';
     }
   } catch (e) {
     console.warn('[Auth] Nu s-a putut citi planul din Firestore:', errorInfo(e).message);
@@ -176,16 +171,9 @@ export function bindPlanPicker(): void {
     const plan: PlanId = selected?.dataset.plan === 'student-plus' ? 'student-plus' : 'standard';
     const billing = currentBilling;
     selectBtn.disabled = true;
+    clearError('plan');
 
     const user = auth.currentUser;
-
-    // Gumroad se deschide în tab nou SINCRON, direct în handler-ul de click —
-    // după un await, browserul nu mai consideră deschiderea iniţiată de user
-    // şi o blochează ca popup.
-    if (plan === 'student-plus' && user) {
-      const returnUrl = `${window.location.origin}/profil?upgraded=1`;
-      window.open(studentPlusCheckoutUrl(billing, user.email, returnUrl), '_blank', 'noopener,noreferrer');
-    }
 
     if (user) {
       try {
@@ -203,13 +191,19 @@ export function bindPlanPicker(): void {
       console.warn('[Auth] auth.currentUser este null la selectarea planului');
     }
 
+    const outcome =
+      plan === 'student-plus' ? await startStudentPlusCheckout(billing, { onError: showPlanError }) : null;
+
     selectBtn.disabled = false;
-    closeModal();
+    if (outcome === null || outcome === 'redirected') closeModal();
   });
 }
 
-/** Opens the modal directly on the plan step. Exposed as `window.openUpgradeModal` (ex: exercitii-video). */
 export function openUpgradeModal(): void {
+  if (!auth.currentUser) {
+    openModal();
+    return;
+  }
   // Resetează la monthly și pre-selectează Student Plus
   currentBilling = 'monthly';
   document.querySelectorAll<HTMLElement>('.plan-toggle-btn').forEach((b) => {

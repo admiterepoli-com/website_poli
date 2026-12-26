@@ -4,10 +4,15 @@ pdfs/popica_test.png
 sub_info/
 update_newsletter.py
 .superpowers/
-docs/
+docs/*
+!docs/agents/
+!docs/adr/
+!docs/stripe-go-live.md
 .agents/
 .claude/*
 !.claude/agents/
+!.claude/hooks/
+!.claude/settings.json
 skills-lock.json
 .cursor/
 design-system/
@@ -19,3 +24,10 @@ node_modules/
 dist/
 .astro/
 .visual/
+.playwright-cli/
+
+# Function secrets for the Firebase emulator (Stripe test key, copied by ./setup)
+.secret.local
+
+# Firebase emulator logs
+*-debug.log
