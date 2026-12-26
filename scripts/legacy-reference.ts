@@ -6,7 +6,6 @@ import { BASE_COMMIT } from './visual.config.ts';
 
 export const REFERENCE = resolve('.visual', `reference-${BASE_COMMIT}`);
 
-/** Rebuilds the site as it was at BASE_COMMIT into REFERENCE, once. */
 export function prepareReference(): void {
   if (existsSync(join(REFERENCE, 'index.html'))) return;
   mkdirSync(REFERENCE, { recursive: true });
