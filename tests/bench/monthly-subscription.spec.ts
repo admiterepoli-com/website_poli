@@ -1,34 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { parseEnv } from 'node:util';
-import type { Frame, Page } from '@playwright/test';
-import Stripe from 'stripe';
+import type { Page } from '@playwright/test';
+import type Stripe from 'stripe';
 
-import {
-  BENCH_DATABASE_ID,
-  BENCH_PROJECT_ID,
-  expect,
-  findAuthUidByEmail,
-  getEmulatedUserDoc,
-  readEmulatorPorts,
-  test,
-} from './fixtures';
+import { patchEmulatedUserDoc, signUpToPlanPicker } from './accounts';
+import { expect, getEmulatedUserDoc, test } from './fixtures';
+import { completeCheckoutWith4242, readTestStripeClient, startStudentPlusCheckout } from './stripe';
 
 const DAY_SECONDS = 24 * 60 * 60;
-
-function readTestStripeClient(): Stripe {
-  let key = process.env['STRIPE_SECRET_KEY'];
-  if (!key) {
-    const secretsPath = resolve('functions/.secret.local');
-    if (existsSync(secretsPath)) {
-      key = parseEnv(readFileSync(secretsPath, 'utf8'))['STRIPE_SECRET_KEY'];
-    }
-  }
-  if (!key || !/^[sr]k_test_/.test(key)) {
-    throw new Error('Expected a Stripe test key in STRIPE_SECRET_KEY or functions/.secret.local');
-  }
-  return new Stripe(key);
-}
 
 function formatRoDate(isoTimestamp: string): string {
   return new Date(isoTimestamp).toLocaleDateString('ro-RO', {
@@ -36,26 +13,6 @@ function formatRoDate(isoTimestamp: string): string {
     month: 'long',
     year: 'numeric',
   });
-}
-
-async function patchEmulatedUserCustomerId(uid: string, customerId: string): Promise<void> {
-  const { firestore } = readEmulatorPorts();
-  const res = await fetch(
-    `http://127.0.0.1:${firestore}/v1/projects/${BENCH_PROJECT_ID}/databases/${BENCH_DATABASE_ID}/documents/users/${uid}?updateMask.fieldPaths=stripeCustomerId`,
-    {
-      method: 'PATCH',
-      headers: {
-        Authorization: 'Bearer owner',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        fields: { stripeCustomerId: { stringValue: customerId } },
-      }),
-    },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to patch users/${uid} in Firestore emulator: ${res.status}`);
-  }
 }
 
 async function advanceTestClock(stripe: Stripe, clockId: string, frozenTime: number): Promise<void> {
@@ -69,92 +26,6 @@ async function advanceTestClock(stripe: Stripe, clockId: string, frozenTime: num
       { timeout: 90_000, intervals: [1000, 2000] },
     )
     .toBe('ready');
-}
-
-async function signUpToPlanPicker(page: Page, label: string): Promise<{ email: string; uid: string }> {
-  const email = `bench-monthly-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-
-  await page.goto('/informatii');
-  await page.locator('header').getByRole('button', { name: 'Sign Up' }).click();
-
-  const registerPanel = page.locator('#auth-panel-register');
-  await expect(registerPanel).toHaveClass(/active/);
-
-  await registerPanel.getByLabel('Email').fill(email);
-  await registerPanel.getByLabel('Parolă').fill('TestParola123!');
-  await registerPanel.getByRole('button', { name: 'Creează cont' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Alege planul tău' })).toBeVisible({ timeout: 15_000 });
-
-  let uid: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        uid = await findAuthUidByEmail(email);
-        return uid;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBeNull();
-
-  return { email, uid: uid as string };
-}
-
-async function startMonthlyCheckoutFromPlanPicker(page: Page): Promise<void> {
-  await page.locator('#plan-toggle').getByRole('button', { name: 'Lunar', exact: true }).click();
-  await page.locator('.plan-card[data-plan="student-plus"]').click();
-  await page.getByRole('button', { name: 'Începe acum' }).click();
-  await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-}
-
-async function findPaymentFormFrame(page: Page): Promise<Frame> {
-  let paymentFrame: Frame | null = null;
-  await expect
-    .poll(
-      async () => {
-        for (const frame of page.frames()) {
-          const cardInput = frame.getByRole('textbox', { name: /Număr card|Card number/i });
-          if (await cardInput.isVisible().catch(() => false)) {
-            paymentFrame = frame;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 25_000, intervals: [250, 500, 1000] },
-    )
-    .toBe(true);
-  return paymentFrame as Frame;
-}
-
-async function completeMonthlyCheckoutWith4242(page: Page): Promise<void> {
-  const frame = await findPaymentFormFrame(page);
-  await frame.getByRole('textbox', { name: /Număr card|Card number/i }).fill('4242 4242 4242 4242');
-  await frame.getByRole('textbox', { name: /Expirare|Expiration/i }).fill('12 / 30');
-  await frame.getByRole('textbox', { name: /Cod de securitate|CVC|Security code/i }).fill('123');
-
-  const nameInput = frame.getByRole('textbox', { name: /Numele cardului|Name on card|Full name/i });
-  if (await nameInput.isVisible()) {
-    await nameInput.fill('Elev Test');
-  }
-
-  const consentCheckbox = frame.getByRole('checkbox', { name: /Termenii și condițiile/i });
-  await expect(consentCheckbox).toBeVisible({ timeout: 15_000 });
-  await expect
-    .poll(
-      async () => {
-        if (await consentCheckbox.isChecked()) return true;
-        await consentCheckbox.click().catch(() => {});
-        return await consentCheckbox.isChecked();
-      },
-      { timeout: 15_000, intervals: [250, 500, 1000] },
-    )
-    .toBe(true);
-
-  await frame
-    .getByRole('button', { name: /^Plată și abonare|^Abonați-vă|^Subscribe|^Plătiți|^Pay/i })
-    .click();
-  await page.waitForURL(/\/profil/, { timeout: 45_000 });
 }
 
 async function subscribeOnTestClock(
@@ -175,16 +46,16 @@ async function subscribeOnTestClock(
   });
 
   try {
-    const { email, uid } = await signUpToPlanPicker(page, label);
+    const { email, uid } = await signUpToPlanPicker(page, `monthly-${label}`);
     const customer = await stripe.customers.create({
       email,
       test_clock: clock.id,
       metadata: { uid },
     });
-    await patchEmulatedUserCustomerId(uid, customer.id);
+    await patchEmulatedUserDoc(uid, { stripeCustomerId: { stringValue: customer.id } });
 
-    await startMonthlyCheckoutFromPlanPicker(page);
-    await completeMonthlyCheckoutWith4242(page);
+    await startStudentPlusCheckout(page, 'monthly');
+    await completeCheckoutWith4242(page, /\/profil/);
 
     let accessUntilIso = '';
     let subscriptionId = '';
@@ -217,9 +88,9 @@ test('new account subscribes to Lunar with 4242 and ends on /profil as Paid with
   page,
 }) => {
   test.setTimeout(90_000);
-  const { uid } = await signUpToPlanPicker(page, 'signup');
-  await startMonthlyCheckoutFromPlanPicker(page);
-  await completeMonthlyCheckoutWith4242(page);
+  const { uid } = await signUpToPlanPicker(page, 'monthly-signup');
+  await startStudentPlusCheckout(page, 'monthly');
+  await completeCheckoutWith4242(page, /\/profil/);
 
   const planCard = page.locator('#profile-plan-content');
   await expect(planCard).toContainText('Student Plus · Lunar', { timeout: 30_000 });

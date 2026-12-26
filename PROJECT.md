@@ -7,7 +7,7 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 ## Stack
 
 - Site: Astro 7 + strict TypeScript, static output (`dist/`), npm. Client code in `src/lib` and `src/scripts`.
-- Backend: Firebase Auth, Firestore (named database `admiterepoli`), Cloud Functions v2 on Node 20 in `functions/` (own `package.json`).
+- Backend: Firebase Auth, Firestore (named database `admiterepoli`), Cloud Functions v2 on Node 22 in `functions/` (own `package.json`).
 - Payments: Stripe Checkout, Customer Portal and webhooks; the Stripe Node SDK runs in `functions/` and `scripts/`, never in client code.
 - Tests: Vitest (`src/**/*.test.ts`), `node --test` (`functions/src/**/*.test.ts`), Playwright (`tests/e2e/`).
 
@@ -19,8 +19,9 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 - `npm run dev` for the site. `npm run visual -- <slug>` when a ticket changes visible markup (`npx playwright install chromium` once).
 - Stripe CLI: `export PATH="$HOME/.stripe/bin:$PATH"`, then `set -a; . ~/.config/admiterepoli/stripe-test.env; set +a; export STRIPE_API_KEY=$STRIPE_SECRET_KEY`. `stripe docs <path>` reads Stripe's docs; the `stripe-best-practices` skill covers integration choices.
 - `npm run stripe:setup` makes the Stripe test account match `src/data/offers.ts` (safe to re-run); add `-- --check` to only compare. The script takes a live key only with `--live`.
-- Test bench: `npm run bench` starts the Auth, Firestore and Functions emulators (project `demo-admiterepoli`, ports in `firebase.json`), `stripe listen` forwarding to the emulated `stripeWebhook`, and the site on http://127.0.0.1:4321, built into `.astro/bench` with `astro build --config astro.bench.config.ts --mode bench`, which adds the test simulation at `/simulare-test`. It needs Java 21+ and downloads the Firestore emulator on the first run. Wait for `bench: ready`, then run `npm run test:bench` (`tests/bench/`) in another terminal; Ctrl+C stops everything. One bench runs per machine, because the ports are fixed.
+- Test bench: `npm run bench` starts the Auth, Firestore and Functions emulators (project `demo-admiterepoli`, ports in `firebase.json`), `stripe listen` forwarding to the emulated `stripeWebhook`, and the site on http://127.0.0.1:4321, built into `.astro/bench` with `astro build --config astro.bench.config.ts --mode bench`, which adds the test simulation at `/simulare-test`. It needs Java 21+ and downloads the Firestore emulator on the first run. Wait for `bench: ready`, then run `npm run test:bench` (`tests/bench/`) in another terminal; Ctrl+C stops everything. One bench runs per machine, because the ports are fixed. The specs run one at a time (`workers: 1`) and share `tests/bench/accounts.ts` (sign-up, user documents) and `tests/bench/stripe.ts` (Checkout, the test Stripe client).
 - `npm run test:rules` tests `firestore.rules` in its own Firestore emulator (needs Java 21+; ports in `firebase.rules-test.json`, so it can run next to the bench). The bench loads the same rules.
+- Going live: the owner follows `docs/stripe-go-live.md`.
 
 ## Module map
 

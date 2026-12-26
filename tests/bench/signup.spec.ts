@@ -1,43 +1,12 @@
-import { expect, findAuthUidByEmail, getEmulatedUserDoc, test } from './fixtures';
+import { signUpToPlanPicker } from './accounts';
+import { expect, getEmulatedUserDoc, test } from './fixtures';
 
 test('signing up through the auth modal creates users/{uid} in the emulated Firestore', async ({ page }) => {
-  const email = `bench-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  const { email, uid } = await signUpToPlanPicker(page, 'signup');
 
-  await page.goto('/informatii');
-  await page.locator('header').getByRole('button', { name: 'Sign Up' }).click();
+  await expect.poll(() => getEmulatedUserDoc(uid), { timeout: 15_000 }).not.toBeNull();
 
-  const registerPanel = page.locator('#auth-panel-register');
-  await expect(registerPanel).toHaveClass(/active/);
-
-  await registerPanel.getByLabel('Email').fill(email);
-  await registerPanel.getByLabel('Parolă').fill('TestParola123!');
-  await registerPanel.getByRole('button', { name: 'Creează cont' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Alege planul tău' })).toBeVisible({ timeout: 15_000 });
-
-  let uid: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        uid = await findAuthUidByEmail(email);
-        return uid;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBeNull();
-
-  let userDoc: Awaited<ReturnType<typeof getEmulatedUserDoc>> = null;
-  await expect
-    .poll(
-      async () => {
-        if (!uid) return null;
-        userDoc = await getEmulatedUserDoc(uid);
-        return userDoc;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBeNull();
-
+  const userDoc = await getEmulatedUserDoc(uid);
   expect(userDoc?.fields?.['email']?.stringValue).toBe(email);
   expect(userDoc?.fields?.['emailLower']).toBeUndefined();
   expect(userDoc?.fields?.['status']?.stringValue).toBe('free');
