@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { listFiles } from './list-files.ts';
 
 const ROOT = resolve('.');
 
@@ -16,20 +18,6 @@ interface FirebaseJson {
     firestore?: { port?: number };
     functions?: { port?: number };
   };
-}
-
-function walkFiles(dir: string, exts: ReadonlySet<string>): string[] {
-  const results: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const stat = statSync(full);
-    if (stat.isDirectory()) {
-      results.push(...walkFiles(full, exts));
-    } else if (exts.has(extname(entry))) {
-      results.push(full);
-    }
-  }
-  return results;
 }
 
 describe('test bench configuration', () => {
@@ -69,7 +57,7 @@ describe('production build emulator isolation', () => {
     });
     expect(build.status, build.stderr || build.stdout).toBe(0);
 
-    const distFiles = walkFiles(join(ROOT, 'dist'), new Set(['.html', '.js', '.mjs', '.css']));
+    const distFiles = listFiles(join(ROOT, 'dist')).filter((file) => /\.(html|m?js|css)$/.test(file));
     expect(distFiles.length).toBeGreaterThan(0);
 
     const forbidden = [
@@ -86,7 +74,7 @@ describe('production build emulator isolation', () => {
     const hits: string[] = [];
 
     for (const file of distFiles) {
-      const content = readFileSync(file, 'utf8');
+      const content = readFileSync(join(ROOT, 'dist', file), 'utf8');
       if (content.includes('admiterepoli-715cb')) sawRealProject = true;
       for (const token of forbidden) {
         if (content.includes(token)) hits.push(`${file}: contains ${token}`);
