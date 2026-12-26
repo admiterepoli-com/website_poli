@@ -3,106 +3,55 @@ import { describe, expect, it, vi } from 'vitest';
 import { BILLING_IDS } from '../../data/offers';
 import { type CheckoutFlowDeps, runCheckoutFlow } from './checkout-flow';
 
-function makeDeps(overrides: Partial<CheckoutFlowDeps> = {}): {
-  deps: CheckoutFlowDeps;
-  isSignedIn: ReturnType<typeof vi.fn<CheckoutFlowDeps['isSignedIn']>>;
-  openSignIn: ReturnType<typeof vi.fn<CheckoutFlowDeps['openSignIn']>>;
-  getCancelPath: ReturnType<typeof vi.fn<CheckoutFlowDeps['getCancelPath']>>;
-  createSession: ReturnType<typeof vi.fn<CheckoutFlowDeps['createSession']>>;
-  redirect: ReturnType<typeof vi.fn<CheckoutFlowDeps['redirect']>>;
-  onError: ReturnType<typeof vi.fn<CheckoutFlowDeps['onError']>>;
-} {
-  const isSignedIn = vi.fn<CheckoutFlowDeps['isSignedIn']>(() => true);
-  const openSignIn = vi.fn<CheckoutFlowDeps['openSignIn']>();
-  const getCancelPath = vi.fn<CheckoutFlowDeps['getCancelPath']>(() => '/exercitii-video');
-  const createSession = vi.fn<CheckoutFlowDeps['createSession']>(async () => ({
-    url: 'https://checkout.stripe.com/c/pay/cs_test_123',
-  }));
-  const redirect = vi.fn<CheckoutFlowDeps['redirect']>();
-  const onError = vi.fn<CheckoutFlowDeps['onError']>();
+const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_123';
 
-  const deps: CheckoutFlowDeps = {
-    isSignedIn,
-    openSignIn,
-    getCancelPath,
-    createSession,
-    redirect,
-    onError,
-    ...overrides,
+function makeDeps({
+  isSignedIn = true,
+  createSession = async () => ({ url: CHECKOUT_URL }),
+}: { isSignedIn?: boolean; createSession?: CheckoutFlowDeps['createSession'] } = {}) {
+  return {
+    isSignedIn: () => isSignedIn,
+    openSignIn: vi.fn<CheckoutFlowDeps['openSignIn']>(),
+    getCancelPath: () => '/profil?tab=plan',
+    createSession: vi.fn(createSession),
+    redirect: vi.fn<CheckoutFlowDeps['redirect']>(),
+    onError: vi.fn<CheckoutFlowDeps['onError']>(),
   };
-
-  return { deps, isSignedIn, openSignIn, getCancelPath, createSession, redirect, onError };
 }
 
 describe('runCheckoutFlow', () => {
   it('opens sign-in and does not start checkout when the visitor is signed out', async () => {
-    const { deps, openSignIn, createSession, redirect, onError } = makeDeps({
-      isSignedIn: () => false,
-    });
+    const deps = makeDeps({ isSignedIn: false });
 
-    const outcome = await runCheckoutFlow('monthly', deps);
-
-    expect(outcome).toBe('signed-out');
-    expect(openSignIn).toHaveBeenCalledTimes(1);
-    expect(createSession).not.toHaveBeenCalled();
-    expect(redirect).not.toHaveBeenCalled();
-    expect(onError).not.toHaveBeenCalled();
+    expect(await runCheckoutFlow('monthly', deps)).toBe('signed-out');
+    expect(deps.openSignIn).toHaveBeenCalledTimes(1);
+    expect(deps.createSession).not.toHaveBeenCalled();
+    expect(deps.redirect).not.toHaveBeenCalled();
+    expect(deps.onError).not.toHaveBeenCalled();
   });
 
-  it.each(BILLING_IDS)(
-    'creates a checkout session for %s with the current cancelPath and redirects',
-    async (billing) => {
-      const checkoutUrl = `https://checkout.stripe.com/c/pay/cs_test_${billing}`;
-      const createSession = vi.fn<CheckoutFlowDeps['createSession']>(async () => ({ url: checkoutUrl }));
-      const { deps, openSignIn, redirect, onError } = makeDeps({
-        getCancelPath: () => '/profil?tab=plan',
-        createSession,
-      });
+  it.each(BILLING_IDS)('sends the buyer of %s to Checkout, with the way back', async (billing) => {
+    const deps = makeDeps();
 
-      const outcome = await runCheckoutFlow(billing, deps);
+    expect(await runCheckoutFlow(billing, deps)).toBe('redirected');
+    expect(deps.createSession.mock.calls).toEqual([[{ billing, cancelPath: '/profil?tab=plan' }]]);
+    expect(deps.redirect.mock.calls).toEqual([[CHECKOUT_URL]]);
+    expect(deps.openSignIn).not.toHaveBeenCalled();
+    expect(deps.onError).not.toHaveBeenCalled();
+  });
 
-      expect(outcome).toBe('redirected');
-      expect(createSession).toHaveBeenCalledTimes(1);
-      expect(createSession).toHaveBeenCalledWith({
-        billing,
-        cancelPath: '/profil?tab=plan',
-      });
-      expect(redirect).toHaveBeenCalledTimes(1);
-      expect(redirect).toHaveBeenCalledWith(checkoutUrl);
-      expect(openSignIn).not.toHaveBeenCalled();
-      expect(onError).not.toHaveBeenCalled();
+  it.each([
+    { error: { code: 'functions/failed-precondition' }, message: 'Ai deja un plan Student Plus activ.' },
+    {
+      error: new Error('network down'),
+      message: 'Nu am putut deschide pagina de plată. Încearcă din nou.',
     },
-  );
+  ])('shows "$message" and stays on the page', async ({ error, message }) => {
+    const deps = makeDeps({ createSession: () => Promise.reject(error) });
 
-  it('reports the already-active message on failed-precondition without redirecting', async () => {
-    const { deps, openSignIn, redirect, onError } = makeDeps({
-      createSession: async () => {
-        throw { code: 'functions/failed-precondition', message: 'already paid' };
-      },
-    });
-
-    const outcome = await runCheckoutFlow('preadmitere', deps);
-
-    expect(outcome).toBe('error');
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith('Ai deja un plan Student Plus activ.');
-    expect(redirect).not.toHaveBeenCalled();
-    expect(openSignIn).not.toHaveBeenCalled();
-  });
-
-  it('reports the generic retry message on unexpected errors without redirecting', async () => {
-    const { deps, openSignIn, redirect, onError } = makeDeps({
-      createSession: async () => {
-        throw new Error('network down');
-      },
-    });
-
-    const outcome = await runCheckoutFlow('admitere', deps);
-
-    expect(outcome).toBe('error');
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith('Nu am putut deschide pagina de plată. Încearcă din nou.');
-    expect(redirect).not.toHaveBeenCalled();
-    expect(openSignIn).not.toHaveBeenCalled();
+    expect(await runCheckoutFlow('admitere', deps)).toBe('error');
+    expect(deps.onError.mock.calls).toEqual([[message]]);
+    expect(deps.redirect).not.toHaveBeenCalled();
+    expect(deps.openSignIn).not.toHaveBeenCalled();
   });
 });
