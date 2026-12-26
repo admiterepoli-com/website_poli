@@ -200,9 +200,8 @@ describe('planStripeSetup', () => {
   });
 
   it('archives a duplicate price', () => {
-    const [price] = SYNCED.prices;
-    const duplicate = { ...price, id: 'price_duplicate' } as ExistingPrice;
-    expect(planStripeSetup({ ...SYNCED, prices: [...SYNCED.prices, duplicate] })).toMatchObject({
+    const duplicates = SYNCED.prices.slice(0, 1).map((price) => ({ ...price, id: 'price_duplicate' }));
+    expect(planStripeSetup({ ...SYNCED, prices: [...SYNCED.prices, ...duplicates] })).toMatchObject({
       inSync: false,
       createPrices: [],
       deactivatePriceIds: ['price_duplicate'],
@@ -212,9 +211,10 @@ describe('planStripeSetup', () => {
   it.each([{ active: false }, { name: 'Old Name' }])(
     'repairs a product with %j and keeps its price',
     (change) => {
-      const [product, ...otherProducts] = SYNCED.products;
-      const drifted = { ...product, ...change } as (typeof SYNCED.products)[number];
-      expect(planStripeSetup({ ...SYNCED, products: [drifted, ...otherProducts] })).toMatchObject({
+      const products = SYNCED.products.map((product, index) =>
+        index === 0 ? { ...product, ...change } : product,
+      );
+      expect(planStripeSetup({ ...SYNCED, products })).toMatchObject({
         inSync: false,
         createProducts: [],
         updateProducts: [{ id: 'prod_student_plus_monthly', name: 'Student Plus Lunar' }],
