@@ -3,12 +3,20 @@ import { describe, expect, it } from 'vitest';
 import * as offersModule from './offers';
 import {
   BILLING_IDS,
+  isBillingId,
   PAID_SIMULATION_OFFERS,
   type PaidSimulationOffer,
   STANDARD_PLAN_PRICE,
   STUDENT_PLUS_LOOKUP_KEYS,
   STUDENT_PLUS_OFFERS,
 } from './offers';
+
+describe('isBillingId', () => {
+  it('accepts every billing option and nothing else', () => {
+    expect(BILLING_IDS.every(isBillingId)).toBe(true);
+    expect([undefined, '', 'yearly', 'toString'].some(isBillingId)).toBe(false);
+  });
+});
 
 describe('STUDENT_PLUS_OFFERS', () => {
   it('has one offer per billing option, in the order of the plan picker toggle', () => {
