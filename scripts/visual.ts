@@ -25,7 +25,6 @@
  * fails is captured once more before it counts, so a long --all run is not
  * failed by a page caught before it settled.
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -34,7 +33,6 @@ import pixelmatch from 'pixelmatch';
 import { chromium, type Browser, type Page } from 'playwright';
 import { PNG } from 'pngjs';
 import {
-  BASE_COMMIT,
   BLOCKED_HOSTS,
   FIRST_SCROLL_Y,
   FIXED_TIME,
@@ -44,11 +42,11 @@ import {
   SETTLE_MS,
   VIEWPORTS,
 } from './visual.config.ts';
+import { prepareReference, REFERENCE } from './legacy-reference.ts';
 import { approvedPage, approvedScript } from './visual.approved.ts';
 
 const ROOT = resolve('.');
 const WORK = join(ROOT, '.visual');
-const REFERENCE = join(WORK, `reference-${BASE_COMMIT}`);
 const OUT = join(WORK, 'out');
 const DIST = join(ROOT, 'dist');
 
@@ -68,15 +66,6 @@ const MIME: Record<string, string> = {
 };
 
 /** Rebuild the old site from git: legacy/ and public/ of BASE_COMMIT merged into one root. */
-function prepareReference(): void {
-  if (existsSync(join(REFERENCE, 'index.html'))) return;
-  mkdirSync(REFERENCE, { recursive: true });
-  for (const dir of ['legacy', 'public']) {
-    const tar = execFileSync('git', ['archive', BASE_COMMIT, dir], { maxBuffer: 1024 ** 3 });
-    execFileSync('tar', ['-x', '--strip-components=1', '-C', REFERENCE], { input: tar });
-  }
-}
-
 /** Changes the text of a served file; `name` is its path relative to the site root. */
 type Transform = (name: string, text: string) => string;
 

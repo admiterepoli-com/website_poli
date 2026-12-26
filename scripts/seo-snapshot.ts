@@ -21,9 +21,10 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { load } from 'cheerio';
+import { listFiles } from './list-files.ts';
 
 export interface PageSnapshot {
   title: string | null;
@@ -49,7 +50,7 @@ const ASSET_DIRS = ['pdfs', 'images'];
 const ROOT_FILES = ['sitemap.xml', 'robots.txt', 'CNAME'];
 
 const sha = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex').slice(0, 16);
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
+export const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
 const normaliseHref = (href: string): string =>
   href
     .trim()
@@ -101,16 +102,6 @@ export function snapshotPage(html: string): PageSnapshot {
   };
 }
 
-function walk(dir: string, base = dir): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...walk(full, base));
-    else out.push(relative(base, full));
-  }
-  return out;
-}
-
 /** Snapshot one or more directories as if they were merged into one site root. */
 export function snapshotSite(dirs: string[]): SiteSnapshot {
   const pages: Record<string, PageSnapshot> = {};
@@ -131,7 +122,7 @@ export function snapshotSite(dirs: string[]): SiteSnapshot {
     for (const assetDir of ASSET_DIRS) {
       const full = join(dir, assetDir);
       if (!existsSync(full)) continue;
-      for (const file of walk(full)) {
+      for (const file of listFiles(full)) {
         if (file.endsWith('.DS_Store')) continue;
         files[`${assetDir}/${file}`] = sha(readFileSync(join(full, file)));
       }
