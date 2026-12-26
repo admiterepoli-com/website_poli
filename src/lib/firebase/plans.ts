@@ -13,13 +13,9 @@ import type { BillingId, PlanId, UserDoc } from '../../types/firestore';
 import { auth, db } from './app';
 import { hasStudentPlus } from './access';
 import { clearError, closeModal, openModal, showPlanError, showStep } from './modal';
-import { STUDENT_PLUS_OFFERS } from '../../data/offers';
+import { isBillingId } from '../../data/offers';
 import { errorInfo } from './errors';
 import { startStudentPlusCheckout } from './student-plus-checkout';
-
-function isBillingId(value: string | undefined): value is BillingId {
-  return value !== undefined && Object.hasOwn(STUDENT_PLUS_OFFERS, value);
-}
 
 /* ── Butoane pricing index.html ───────────────────────────────── */
 
