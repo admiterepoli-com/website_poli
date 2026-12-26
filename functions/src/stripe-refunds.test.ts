@@ -62,13 +62,16 @@ function makeRefundLookup({
           const listed = params.customer
             ? payments
             : payments.filter(({ id }) => id === params.payment_intent);
-          return { data: listed.map(buildSession) };
+          const sessions = listed.map(buildSession);
+          if (params.expand?.includes('data.payment_intent.latest_charge')) return { data: sessions };
+          return { data: sessions.map((session, index) => ({ ...session, payment_intent: listed[index]?.id ?? null })) };
         },
       },
     },
     invoicePayments: {
-      list: async ({ payment }) => {
+      list: async ({ payment, expand }) => {
         assert.equal(payment?.payment_intent, REFUNDED);
+        assert.deepEqual(expand, ['data.invoice']);
         return { data: invoice ? [{ invoice } as unknown as Stripe.InvoicePayment] : [] };
       },
     },
