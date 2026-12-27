@@ -213,7 +213,7 @@
    ═══════════════════════════════════════════════════ */
 
 .profile-page {
-  max-width: 780px;
+  max-width: min(780px, 100%);
   margin: 0 auto;
   padding: 3rem 1rem 5rem;
   position: relative;
@@ -361,6 +361,7 @@
 
 .profile-input {
   flex: 1;
+  min-width: 0;
   background: rgba(8, 12, 20, 0.6);
   border: 1.5px solid rgba(255,255,255,0.08);
   border-radius: 12px;
