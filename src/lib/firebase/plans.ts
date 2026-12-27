@@ -111,6 +111,10 @@ export function updatePlanPrices(): void {
   document.querySelectorAll<HTMLElement>('.plan-period').forEach((el) => {
     el.textContent = el.getAttribute(`data-${currentBilling}`);
   });
+  document.querySelectorAll<HTMLElement>('.plan-badge').forEach((el) => {
+    el.hidden = currentBilling !== 'monthly';
+  });
+  updatePlanHighlight();
 }
 
 export function animateNumber(el: HTMLElement, from: number, to: number): void {
