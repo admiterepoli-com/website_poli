@@ -10,45 +10,26 @@ import { takeCheckoutReturn } from './simulation-checkout';
 const { decideSimulariLockAction } = await import('./simulari-lock');
 const { applyExamGate, decideExamGateBuyAction, stopGateCountdown } = await import('./exam-gate');
 
-describe('decideSimulariLockAction', () => {
-  it('shows no buy button when the user already has access', () => {
-    expect(decideSimulariLockAction(null, true)).toBe('none');
-    expect(decideSimulariLockAction(25, true)).toBe('none');
+describe('buy button of a locked simulation', () => {
+  it.each([
+    { price: null, lock: 'upgrade', gate: 'student-plus' },
+    { price: 0, lock: 'upgrade', gate: 'student-plus' },
+    { price: -10, lock: 'upgrade', gate: 'student-plus' },
+    { price: 25, lock: 'buy-simulation', gate: 'buy-simulation' },
+  ])('at price $price is $lock in the list and $gate on the exam gate', ({ price, lock, gate }) => {
+    expect(decideSimulariLockAction(price, false)).toBe(lock);
+    expect(decideExamGateBuyAction(price)).toBe(gate);
   });
 
-  it('shows only the Student Plus upgrade action when the simulation has no price', () => {
-    expect(decideSimulariLockAction(null, false)).toBe('upgrade');
-    expect(decideSimulariLockAction(0, false)).toBe('upgrade');
-    expect(decideSimulariLockAction(-10, false)).toBe('upgrade');
+  it.each([null, 25])('is absent from the list for a user with access, at price %s', (price) => {
+    expect(decideSimulariLockAction(price, true)).toBe('none');
   });
 
-  it('shows the single-simulation buy button when the simulation has a positive price', () => {
-    expect(decideSimulariLockAction(25, false)).toBe('buy-simulation');
-  });
-});
-
-describe('decideExamGateBuyAction', () => {
-  it('shows only Student Plus when the simulation has no price', () => {
-    expect(decideExamGateBuyAction(null)).toBe('student-plus');
-    expect(decideExamGateBuyAction(0)).toBe('student-plus');
-    expect(decideExamGateBuyAction(-5)).toBe('student-plus');
-  });
-
-  it('shows the single-simulation buy button when the simulation has a positive price', () => {
-    expect(decideExamGateBuyAction(25)).toBe('buy-simulation');
-  });
-});
-
-describe('real paid simulations stay unpriced outside bench mode', () => {
-  it('keeps both real simulations at price null so neither lock nor gate shows a buy button', () => {
-    expect(PAID_SIMULATION_OFFERS.simulare_09_05.price).toBeNull();
-    expect(PAID_SIMULATION_OFFERS['simulare-21-07'].price).toBeNull();
-    expect(decideSimulariLockAction(PAID_SIMULATION_OFFERS.simulare_09_05.price, false)).toBe('upgrade');
-    expect(decideExamGateBuyAction(PAID_SIMULATION_OFFERS['simulare-21-07'].price)).toBe('student-plus');
-  });
-
-  it('does not include simulation_test in default (non-bench) PAID_SIMULATION_OFFERS', () => {
-    expect('simulation_test' in PAID_SIMULATION_OFFERS).toBe(false);
+  it('is not offered for the real simulations, which have no price, nor for a test one', () => {
+    expect(Object.entries(PAID_SIMULATION_OFFERS).map(([id, { price }]) => [id, price])).toEqual([
+      ['simulare_09_05', null],
+      ['simulare-21-07', null],
+    ]);
   });
 });
 
@@ -57,30 +38,22 @@ describe('takeCheckoutReturn', () => {
     vi.unstubAllGlobals();
   });
 
-  it('returns false and leaves history untouched when checkout=success is absent', () => {
-    const replaceState = vi.fn();
-    vi.stubGlobal('window', { location: { href: 'http://127.0.0.1:4321/simulare-test?foo=1' } });
+  function returnTo(query: string) {
+    const replaceState = vi.fn<(state: unknown, title: string, url: URL) => void>();
+    vi.stubGlobal('window', { location: { href: `http://127.0.0.1:4321/simulare-test${query}` } });
     vi.stubGlobal('history', { replaceState });
+    return { isReturn: takeCheckoutReturn(), newUrls: replaceState.mock.calls.map(([, , url]) => url.href) };
+  }
 
-    expect(takeCheckoutReturn()).toBe(false);
-    expect(replaceState).not.toHaveBeenCalled();
-
-    vi.stubGlobal('window', { location: { href: 'http://127.0.0.1:4321/simulare-test?checkout=cancel' } });
-    expect(takeCheckoutReturn()).toBe(false);
-    expect(replaceState).not.toHaveBeenCalled();
+  it.each(['?foo=1', '?checkout=cancel'])('ignores %s and leaves history untouched', (query) => {
+    expect(returnTo(query)).toEqual({ isReturn: false, newUrls: [] });
   });
 
-  it('strips only checkout=success while preserving other query parameters and hash', () => {
-    const replaceState = vi.fn();
-    vi.stubGlobal('window', {
-      location: { href: 'http://127.0.0.1:4321/simulare-test?a=1&checkout=success&b=2#top' },
+  it('strips only checkout=success, keeping other query parameters and the hash', () => {
+    expect(returnTo('?a=1&checkout=success&b=2#top')).toEqual({
+      isReturn: true,
+      newUrls: ['http://127.0.0.1:4321/simulare-test?a=1&b=2#top'],
     });
-    vi.stubGlobal('history', { replaceState });
-
-    expect(takeCheckoutReturn()).toBe(true);
-    expect(replaceState).toHaveBeenCalledTimes(1);
-    const nextUrl = replaceState.mock.calls[0]?.[2] as URL;
-    expect(nextUrl.toString()).toBe('http://127.0.0.1:4321/simulare-test?a=1&b=2#top');
   });
 });
 

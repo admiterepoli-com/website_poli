@@ -1,160 +1,112 @@
 import type { Page } from '@playwright/test';
 
-import { patchEmulatedUserDoc, signUpToPlanPicker, type BenchAccount } from './accounts';
-import { expect, test } from './fixtures';
+import { signUpToPlanPicker } from './accounts';
+import { expect, patchUserFields, test } from './fixtures';
+import { CHECKOUT_URL } from './stripe';
 
-async function signUpFreeAccount(page: Page, label: string): Promise<BenchAccount> {
-  const account = await signUpToPlanPicker(page, `buylinks-${label}`);
-
-  // Keep the default Standard plan so the account remains Free.
+async function signUpFreeAccount(page: Page, label: string): Promise<string> {
+  const { uid } = await signUpToPlanPicker(page, `buylinks-${label}`);
   await page.getByRole('button', { name: 'Începe acum' }).click();
   await expect(page.locator('#auth-modal-overlay')).not.toHaveClass(/open/, { timeout: 10_000 });
-
-  return account;
+  return uid;
 }
 
-test('signed-out clicks on video lock, exam gate, and landing pricing open sign-in and do not reach Checkout', async ({
-  page,
-}) => {
+async function clickVideoLock(page: Page, { isSignedIn }: { isSignedIn: boolean }): Promise<void> {
+  await page.goto('/exercitii-video');
+  if (isSignedIn) {
+    await expect(page.locator('.ev-group.is-free .ev-group-status').first()).toHaveText('Acces inclus', {
+      timeout: 15_000,
+    });
+  }
+  await page.locator('.ev-lock.is-plus').getByRole('button', { name: 'Upgrade acum' }).first().click();
+}
+
+async function clickExamGate(page: Page, label: RegExp): Promise<void> {
+  await page.goto('/simulare-2026-07-21');
+  await page.locator('#exam-gate .exam-gate-btn', { hasText: label }).click({ timeout: 15_000 });
+}
+
+async function clickArchiveLock(page: Page): Promise<void> {
+  await page.goto('/simulari');
+  await page.locator('#sim4-header').click();
+  await page
+    .locator('#dropdown-arhiva-sim-4')
+    .getByRole('button', { name: 'Cumpără acces' })
+    .click({ timeout: 15_000 });
+}
+
+async function clickUpgradeOnProfile(page: Page, billing: string): Promise<void> {
+  await page.goto('/profil');
+  await page.locator('.profile-plan-col', { hasText: 'Student Plus' }).click({ timeout: 15_000 });
+  await page.locator('#profile-billing-toggle').getByRole('button', { name: billing, exact: true }).click();
+  await page.locator('#btn-upgrade-plan').click();
+}
+
+test('every buy button opens sign-in for a signed-out visitor, not Checkout', async ({ page }) => {
   const popups: string[] = [];
   page.on('popup', (popup) => popups.push(popup.url()));
 
-  await page.goto('/exercitii-video');
-  const videoUpgradeBtn = page
-    .locator('.ev-lock.is-plus')
-    .getByRole('button', { name: 'Upgrade acum' })
-    .first();
-  await expect(videoUpgradeBtn).toBeVisible();
-  await videoUpgradeBtn.click();
-
-  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
-  await expect(page.locator('#auth-step-auth')).toHaveClass(/active/);
-  expect(page.url()).not.toMatch(/checkout\.stripe\.com|gumroad\.com/);
-  expect(popups).toEqual([]);
-
-  await page.goto('/simulare-2026-07-21');
-  const gateBuyBtn = page.locator('#exam-gate .exam-gate-btn', { hasText: /^Cumpără acces$/ });
-  await expect(gateBuyBtn).toBeVisible({ timeout: 15_000 });
-  await gateBuyBtn.click();
-
-  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
-  await expect(page.locator('#auth-step-auth')).toHaveClass(/active/);
-  expect(page.url()).not.toMatch(/checkout\.stripe\.com|gumroad\.com/);
-  expect(popups).toEqual([]);
-
-  await page.goto('/');
-  const landingPlusBtn = page.locator('#oferim-btn-plus');
-  await expect(landingPlusBtn).toBeVisible();
-  await landingPlusBtn.click();
-
-  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
-  await expect(page.locator('#auth-step-auth')).toHaveClass(/active/);
-  expect(page.url()).not.toMatch(/checkout\.stripe\.com|gumroad\.com/);
-  expect(popups).toEqual([]);
-});
-
-test('Free account reaches Stripe Checkout for Lunar from the video catalog lock', async ({ page }) => {
-  test.setTimeout(90_000);
-  await signUpFreeAccount(page, 'video-lock');
-
-  await page.goto('/exercitii-video');
-  await expect(page.locator('.ev-group.is-free .ev-group-status').first()).toHaveText('Acces inclus', {
-    timeout: 15_000,
-  });
-
-  const upgradeBtn = page.locator('.ev-lock.is-plus').getByRole('button', { name: 'Upgrade acum' }).first();
-  await expect(upgradeBtn).toBeVisible();
-  await upgradeBtn.click();
-
-  await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-  await expect(page.locator('body')).toContainText(/92[,.]00/, { timeout: 25_000 });
-});
-
-test('Free account reaches Stripe Checkout from the profile page for each Billing option', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await signUpFreeAccount(page, 'profile-options');
-
-  const cases: Array<{ label: string; expectedPrice: RegExp }> = [
-    { label: 'Lunar', expectedPrice: /92[,.]00/ },
-    { label: 'Preadmitere', expectedPrice: /345[,.]00/ },
-    { label: 'Admitere', expectedPrice: /480[,.]00/ },
-  ];
-
-  for (const { label, expectedPrice } of cases) {
-    await page.goto('/profil');
-    const plusCol = page.locator('.profile-plan-col', { hasText: 'Student Plus' });
-    await expect(plusCol).toBeVisible({ timeout: 15_000 });
-    await plusCol.click();
-
-    await page.locator('#profile-billing-toggle').getByRole('button', { name: label, exact: true }).click();
-    await page.locator('#btn-upgrade-plan').click();
-
-    await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-    await expect(page.locator('body')).toContainText(expectedPrice, { timeout: 25_000 });
+  const buyButtons: Record<string, () => Promise<void>> = {
+    'video lock': () => clickVideoLock(page, { isSignedIn: false }),
+    'exam gate': () => clickExamGate(page, /^Cumpără acces$/),
+    'archive lock': () => clickArchiveLock(page),
+    'landing pricing': async () => {
+      await page.goto('/');
+      await page.locator('#oferim-btn-plus').click();
+    },
+  };
+  for (const [name, clickBuy] of Object.entries(buyButtons)) {
+    await test.step(name, async () => {
+      await clickBuy();
+      await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
+      await expect(page.locator('#auth-step-auth')).toHaveClass(/active/);
+      expect(page.url()).not.toMatch(CHECKOUT_URL);
+      expect(popups).toEqual([]);
+    });
   }
 });
 
-test('Free account reaches Stripe Checkout for Lunar from the exam gate', async ({ page }) => {
-  test.setTimeout(90_000);
-  await signUpFreeAccount(page, 'exam-gate');
+test('every buy button takes a Free account to Checkout with the right price', async ({ page }) => {
+  test.setTimeout(240_000);
+  await signUpFreeAccount(page, 'free');
 
-  await page.goto('/simulare-2026-07-21');
-  const gateBuyBtn = page.locator('#exam-gate .exam-gate-btn', { hasText: 'Cumpără acces Student Plus' });
-  await expect(gateBuyBtn).toBeVisible({ timeout: 15_000 });
-  await gateBuyBtn.click();
-
-  await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-  await expect(page.locator('body')).toContainText(/92[,.]00/, { timeout: 25_000 });
+  const LUNAR_PRICE = /92[,.]00/;
+  const buyButtons: Record<string, { clickBuy: () => Promise<void>; price: RegExp }> = {
+    'video lock': { clickBuy: () => clickVideoLock(page, { isSignedIn: true }), price: LUNAR_PRICE },
+    'exam gate': { clickBuy: () => clickExamGate(page, /Cumpără acces Student Plus/), price: LUNAR_PRICE },
+    'archive lock, through the plan picker': {
+      clickBuy: async () => {
+        await clickArchiveLock(page);
+        await expect(page.locator('#auth-step-plan')).toHaveClass(/active/);
+        await page.getByRole('button', { name: 'Începe acum' }).click();
+      },
+      price: LUNAR_PRICE,
+    },
+    'profile, Lunar': { clickBuy: () => clickUpgradeOnProfile(page, 'Lunar'), price: LUNAR_PRICE },
+    'profile, Preadmitere': {
+      clickBuy: () => clickUpgradeOnProfile(page, 'Preadmitere'),
+      price: /345[,.]00/,
+    },
+    'profile, Admitere': { clickBuy: () => clickUpgradeOnProfile(page, 'Admitere'), price: /480[,.]00/ },
+  };
+  for (const [name, { clickBuy, price }] of Object.entries(buyButtons)) {
+    await test.step(name, async () => {
+      await clickBuy();
+      await page.waitForURL(CHECKOUT_URL, { timeout: 30_000 });
+      await expect(page.locator('body')).toContainText(price, { timeout: 25_000 });
+    });
+  }
 });
 
-test('signed-out click on /simulari archive lock opens sign-in and does not reach Checkout', async ({
-  page,
-}) => {
-  const popups: string[] = [];
-  page.on('popup', (popup) => popups.push(popup.url()));
-
-  await page.goto('/simulari');
-  await page.locator('#sim4-header').click();
-  const buyBtn = page.locator('#dropdown-arhiva-sim-4').getByRole('button', { name: 'Cumpără acces' });
-  await expect(buyBtn).toBeVisible({ timeout: 15_000 });
-  await buyBtn.click();
-
-  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
-  await expect(page.locator('#auth-step-auth')).toHaveClass(/active/);
-  expect(page.url()).not.toMatch(/checkout\.stripe\.com|gumroad\.com/);
-  expect(popups).toEqual([]);
-});
-
-test('Free account reaches Stripe Checkout for Lunar from /simulari archive lock', async ({ page }) => {
-  test.setTimeout(90_000);
-  await signUpFreeAccount(page, 'simulari-lock');
-
-  await page.goto('/simulari');
-  await page.locator('#sim4-header').click();
-  const buyBtn = page.locator('#dropdown-arhiva-sim-4').getByRole('button', { name: 'Cumpără acces' });
-  await expect(buyBtn).toBeVisible({ timeout: 15_000 });
-  await buyBtn.click();
-
-  await expect(page.locator('#auth-modal-overlay')).toHaveClass(/open/);
-  await expect(page.locator('#auth-step-plan')).toHaveClass(/active/);
-  await page.getByRole('button', { name: 'Începe acum' }).click();
-
-  await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-  await expect(page.locator('body')).toContainText(/92[,.]00/, { timeout: 25_000 });
-});
-
-test('failed checkout on /profil places the error right under the upgrade button, above past payments', async ({
+test('a failed checkout on /profil shows the error right under the upgrade button, above past payments', async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  const { uid } = await signUpFreeAccount(page, 'profile-error-order');
-  await patchEmulatedUserDoc(uid, {
+  const uid = await signUpFreeAccount(page, 'profile-error');
+  await patchUserFields(uid, {
     stripeCustomerId: { stringValue: 'cus_test_returning_free' },
     paidAt: { timestampValue: '2026-01-15T10:00:00Z' },
   });
-
   await page.route('**/createCheckoutSession', (route) => route.abort());
 
   await page.goto('/profil');
@@ -162,13 +114,8 @@ test('failed checkout on /profil places the error right under the upgrade button
   await page.locator('.profile-plan-col', { hasText: 'Student Plus' }).click();
   await page.locator('#btn-upgrade-plan').click();
 
-  const errorBox = page.locator('#profile-plan-content .checkout-error[role="alert"]');
-  await expect(errorBox).toBeVisible({ timeout: 10_000 });
-  await expect(errorBox).toHaveText('Nu am putut deschide pagina de plată. Încearcă din nou.');
-
-  const isDirectlyAfterButton = await page.evaluate(() => {
-    const btn = document.getElementById('btn-upgrade-plan');
-    return btn?.nextElementSibling?.classList.contains('checkout-error') ?? false;
-  });
-  expect(isDirectlyAfterButton).toBe(true);
+  await expect(page.locator('#btn-upgrade-plan + .checkout-error[role="alert"]')).toHaveText(
+    'Nu am putut deschide pagina de plată. Încearcă din nou.',
+    { timeout: 10_000 },
+  );
 });

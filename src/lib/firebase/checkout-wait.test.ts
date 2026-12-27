@@ -3,6 +3,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserDoc } from '../../types/firestore';
 import { CHECKOUT_WAIT_TIMEOUT_MS, waitForCheckoutCompletion } from './checkout-wait';
 
+type WaitOptions = Parameters<typeof waitForCheckoutCompletion>[0];
+
+function startWaiting({
+  firstSnapshot,
+  isPurchased,
+}: { firstSnapshot?: UserDoc; isPurchased?: NonNullable<WaitOptions['isPurchased']> } = {}) {
+  const listeners: Array<(data: UserDoc) => void> = [];
+  const unsubscribe = vi.fn();
+  const onPaid = vi.fn();
+  const onTimeout = vi.fn();
+  const cancel = waitForCheckoutCompletion({
+    subscribe: (onData) => {
+      listeners.push(onData);
+      if (firstSnapshot) onData(firstSnapshot);
+      return unsubscribe;
+    },
+    ...(isPurchased && { isPurchased }),
+    onPaid,
+    onTimeout,
+  });
+  const emit = (data: UserDoc): void => listeners.forEach((listener) => listener(data));
+  return { emit, cancel, unsubscribe, onPaid, onTimeout };
+}
+
 describe('waitForCheckoutCompletion', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -12,102 +36,44 @@ describe('waitForCheckoutCompletion', () => {
     vi.useRealTimers();
   });
 
-  it('uses a 20 second default timeout', () => {
-    expect(CHECKOUT_WAIT_TIMEOUT_MS).toBe(20_000);
-  });
+  it.each<UserDoc>([
+    { status: 'paid', billing: 'preadmitere' },
+    { status: 'pending_cancellation', billing: 'monthly' },
+  ])('finishes at once when the first snapshot is $status', (firstSnapshot) => {
+    const { unsubscribe, onPaid, onTimeout } = startWaiting({ firstSnapshot });
 
-  it('calls onPaid immediately and unsubscribes when the first snapshot is already Paid', () => {
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
-
-    waitForCheckoutCompletion({
-      subscribe: (onData) => {
-        onData({ status: 'paid', billing: 'preadmitere' });
-        return unsubscribe;
-      },
-      onPaid,
-      onTimeout,
-    });
-
-    expect(onPaid).toHaveBeenCalledTimes(1);
-    expect(onPaid).toHaveBeenCalledWith({ status: 'paid', billing: 'preadmitere' });
+    vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS);
+    expect(onPaid.mock.calls).toEqual([[firstSnapshot]]);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS + 1000);
     expect(onTimeout).not.toHaveBeenCalled();
   });
 
-  it('waits through Free snapshots and calls onPaid as soon as the account becomes Paid', () => {
-    let listener: ((data: UserDoc) => void) | undefined;
-    const emit = (data: UserDoc): void => {
-      listener?.(data);
-    };
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
+  const ownsTestSimulation = (data: UserDoc): boolean =>
+    data.purchasedSimulations?.includes('simulation_test') ?? false;
+  it.each<{ name: string; before: UserDoc; after: UserDoc; isPurchased?: typeof ownsTestSimulation }>([
+    { name: 'a plan', before: { status: 'free' }, after: { status: 'paid', billing: 'admitere' } },
+    {
+      name: 'a simulation',
+      before: { status: 'free', purchasedSimulations: ['simulare_09_05'] },
+      after: { status: 'free', purchasedSimulations: ['simulare_09_05', 'simulation_test'] },
+      isPurchased: ownsTestSimulation,
+    },
+  ])('waits until $name arrives, then stops', ({ before, after, isPurchased }) => {
+    const { emit, unsubscribe, onPaid, onTimeout } = startWaiting(isPurchased && { isPurchased });
 
-    waitForCheckoutCompletion({
-      subscribe: (onData) => {
-        listener = onData;
-        return unsubscribe;
-      },
-      onPaid,
-      onTimeout,
-    });
-
-    emit({ status: 'free' });
+    emit(before);
     expect(onPaid).not.toHaveBeenCalled();
     expect(unsubscribe).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(3_000);
-    emit({ status: 'paid', billing: 'admitere' });
-
-    expect(onPaid).toHaveBeenCalledTimes(1);
-    expect(onPaid).toHaveBeenCalledWith({ status: 'paid', billing: 'admitere' });
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-
+    emit(after);
     vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS);
-    expect(onTimeout).not.toHaveBeenCalled();
-  });
-
-  it('treats pending_cancellation as Paid', () => {
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
-
-    waitForCheckoutCompletion({
-      subscribe: (onData) => {
-        onData({ status: 'pending_cancellation', billing: 'monthly' });
-        return unsubscribe;
-      },
-      onPaid,
-      onTimeout,
-    });
-
-    expect(onPaid).toHaveBeenCalledTimes(1);
+    expect(onPaid.mock.calls).toEqual([[after]]);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(onTimeout).not.toHaveBeenCalled();
   });
 
-  it('calls onTimeout after 20 seconds when the account remains Free, and ignores later updates', () => {
-    let listener: ((data: UserDoc) => void) | undefined;
-    const emit = (data: UserDoc): void => {
-      listener?.(data);
-    };
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
-
-    waitForCheckoutCompletion({
-      subscribe: (onData) => {
-        listener = onData;
-        return unsubscribe;
-      },
-      onPaid,
-      onTimeout,
-    });
-
+  it('gives up after 20 seconds with the last document, and ignores later updates', () => {
+    const { emit, unsubscribe, onPaid, onTimeout } = startWaiting();
     emit({ status: 'free', email: 'elev@example.com' });
 
     vi.advanceTimersByTime(19_999);
@@ -115,82 +81,28 @@ describe('waitForCheckoutCompletion', () => {
     expect(unsubscribe).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
-    expect(onTimeout).toHaveBeenCalledTimes(1);
-    expect(onTimeout).toHaveBeenCalledWith({ status: 'free', email: 'elev@example.com' });
+    expect(onTimeout.mock.calls).toEqual([[{ status: 'free', email: 'elev@example.com' }]]);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
 
     emit({ status: 'paid', billing: 'preadmitere' });
     expect(onPaid).not.toHaveBeenCalled();
   });
 
-  it('calls onTimeout with an empty document if no snapshot arrives within 20 seconds', () => {
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
-
-    waitForCheckoutCompletion({
-      subscribe: () => unsubscribe,
-      onPaid,
-      onTimeout,
-    });
+  it('gives up with an empty document when no snapshot arrives', () => {
+    const { unsubscribe, onTimeout } = startWaiting();
 
     vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS);
-    expect(onTimeout).toHaveBeenCalledTimes(1);
-    expect(onTimeout).toHaveBeenCalledWith({});
+    expect(onTimeout.mock.calls).toEqual([[{}]]);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
-    expect(onPaid).not.toHaveBeenCalled();
   });
 
-  it('stops watching and cancels the timer when the returned cancel function is called', () => {
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
-
-    const cancel = waitForCheckoutCompletion({
-      subscribe: () => unsubscribe,
-      onPaid,
-      onTimeout,
-    });
+  it('stops watching when cancelled', () => {
+    const { cancel, unsubscribe, onPaid, onTimeout } = startWaiting();
 
     cancel();
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS + 1000);
-    expect(onTimeout).not.toHaveBeenCalled();
-    expect(onPaid).not.toHaveBeenCalled();
-  });
-
-  it('supports a custom isPurchased predicate for a Free account buying a single simulation', () => {
-    let listener: ((data: UserDoc) => void) | undefined;
-    const unsubscribe = vi.fn();
-    const onPaid = vi.fn();
-    const onTimeout = vi.fn();
-
-    waitForCheckoutCompletion({
-      subscribe: (onData) => {
-        listener = onData;
-        return unsubscribe;
-      },
-      isPurchased: (data) => data.purchasedSimulations?.includes('simulation_test') ?? false,
-      onPaid,
-      onTimeout,
-    });
-
-    listener?.({ status: 'free', purchasedSimulations: ['simulare_09_05'] });
-    expect(onPaid).not.toHaveBeenCalled();
-    expect(unsubscribe).not.toHaveBeenCalled();
-
-    const purchasedDoc: UserDoc = {
-      status: 'free',
-      purchasedSimulations: ['simulare_09_05', 'simulation_test'],
-    };
-    listener?.(purchasedDoc);
-
-    expect(onPaid).toHaveBeenCalledTimes(1);
-    expect(onPaid).toHaveBeenCalledWith(purchasedDoc);
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-
     vi.advanceTimersByTime(CHECKOUT_WAIT_TIMEOUT_MS);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(onTimeout).not.toHaveBeenCalled();
+    expect(onPaid).not.toHaveBeenCalled();
   });
 });

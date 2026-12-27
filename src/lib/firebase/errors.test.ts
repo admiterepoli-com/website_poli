@@ -2,42 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import { checkoutErrorMessage, errorInfo, simulationCheckoutErrorMessage } from './errors';
 
-describe('checkoutErrorMessage', () => {
-  it('explains that Student Plus is already active on failed-precondition', () => {
-    expect(checkoutErrorMessage({ code: 'functions/failed-precondition' })).toBe(
-      'Ai deja un plan Student Plus activ.',
-    );
-  });
-
-  it('returns the generic retry message for any other error', () => {
-    expect(checkoutErrorMessage({ code: 'functions/internal' })).toBe(
-      'Nu am putut deschide pagina de plată. Încearcă din nou.',
-    );
-    expect(checkoutErrorMessage(new Error('network'))).toBe(
-      'Nu am putut deschide pagina de plată. Încearcă din nou.',
-    );
-    expect(checkoutErrorMessage(null)).toBe('Nu am putut deschide pagina de plată. Încearcă din nou.');
-  });
-});
-
-describe('simulationCheckoutErrorMessage', () => {
-  it('tells the buyer they already own the simulation on failed-precondition', () => {
-    expect(simulationCheckoutErrorMessage({ code: 'functions/failed-precondition' })).toBe(
+describe('checkout error messages', () => {
+  it('says what the buyer already has on failed-precondition', () => {
+    const error = { code: 'functions/failed-precondition' };
+    expect(checkoutErrorMessage(error)).toBe('Ai deja un plan Student Plus activ.');
+    expect(simulationCheckoutErrorMessage(error)).toBe(
       'Ai deja acces la această simulare. Reîncarcă pagina.',
     );
   });
 
-  it('returns the generic retry message for any other error', () => {
-    expect(simulationCheckoutErrorMessage({ code: 'functions/invalid-argument' })).toBe(
-      'Nu am putut deschide pagina de plată. Încearcă din nou.',
-    );
-    expect(simulationCheckoutErrorMessage(new Error('network'))).toBe(
-      'Nu am putut deschide pagina de plată. Încearcă din nou.',
-    );
-    expect(simulationCheckoutErrorMessage(null)).toBe(
-      'Nu am putut deschide pagina de plată. Încearcă din nou.',
-    );
-  });
+  it.each([{ code: 'functions/internal' }, new Error('network'), null])(
+    'asks the buyer to try again on %o',
+    (error) => {
+      const retryMessage = 'Nu am putut deschide pagina de plată. Încearcă din nou.';
+      expect(checkoutErrorMessage(error)).toBe(retryMessage);
+      expect(simulationCheckoutErrorMessage(error)).toBe(retryMessage);
+    },
+  );
 });
 
 describe('errorInfo', () => {

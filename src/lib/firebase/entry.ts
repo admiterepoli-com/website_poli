@@ -13,7 +13,15 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './app';
 import { injectNavButton, injectMobileAuthItem, updateNavButton, bindAuthHandlers } from './auth';
 import { applyExamGate } from './exam-gate';
-import { injectModal, openModal, closeModal, showStep, clearError, onPlanStepShown } from './modal';
+import {
+  injectModal,
+  openModal,
+  openModalOnRegister,
+  closeModal,
+  showStep,
+  clearError,
+  onPlanStepShown,
+} from './modal';
 import { updatePricingButtons, updatePlanHighlight, bindPlanPicker, openUpgradeModal } from './plans';
 import { saveSimulationResult } from './results';
 import { applySimulariPaidLinks } from './simulari-lock';
@@ -24,14 +32,6 @@ onPlanStepShown(updatePlanHighlight);
 
 // Assigned while the module is evaluated, not on DOMContentLoaded: simulation pages call it.
 window.saveSimulationResult = saveSimulationResult;
-
-/** Opens the modal and switches it to the Register tab on the next frame. */
-function openModalOnRegister(): void {
-  openModal();
-  requestAnimationFrame(() => {
-    document.querySelector<HTMLElement>('.auth-toggle-btn[data-tab="register"]')?.click();
-  });
-}
 
 /* ── Inițializare ────────────────────────────────────────────── */
 

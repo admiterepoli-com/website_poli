@@ -1,374 +1,211 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { HttpsError } from 'firebase-functions/v2/https';
-import type Stripe from 'stripe';
-
 import type { UserDoc } from '../../shared/firestore.js';
+import { handleCreateCheckoutSession } from './stripe-checkout.js';
 import {
-  handleCreateCheckoutSession,
-  type CheckoutCallableRequest,
-  type CheckoutDeps,
-  type CheckoutFirestore,
-  type CheckoutStripeClient,
-} from './stripe-checkout.js';
+  assertHttpsErrorCode,
+  countErrorLogs,
+  makeCheckoutDeps,
+  SITE_ORIGIN,
+} from './stripe-test-helpers.js';
 
-const SITE_ORIGIN = 'https://admiterepoli.com';
+const UID = 'uid-1';
+const BILLING_IDS = ['monthly', 'preadmitere', 'admitere'] as const;
+const BENCH = { allowTestSimulation: true };
+const TEST_SIMULATION = { simulationId: 'simulation_test' };
+const RETURNING_BUYER: UserDoc = { status: 'free', stripeCustomerId: 'cus_existing' };
 
-interface RecordedWrite {
-  uid: string;
-  data: Partial<UserDoc>;
-  options: { merge: true };
-}
-
-class FakeCheckoutFirestore implements CheckoutFirestore {
-  readonly writes: RecordedWrite[] = [];
-  private readonly users: Map<string, UserDoc>;
-
-  constructor(users: Record<string, UserDoc> = {}) {
-    this.users = new Map(Object.entries(users));
-  }
-
-  collection(path: 'users') {
-    assert.equal(path, 'users');
-    return {
-      doc: (uid: string) => ({
-        get: async () => {
-          const doc = this.users.get(uid);
-          return {
-            exists: doc !== undefined,
-            data: () => doc,
-          };
-        },
-        set: async (data: Partial<UserDoc>, options: { merge: true }) => {
-          this.writes.push({ uid, data, options });
-          const existing = this.users.get(uid) ?? {};
-          this.users.set(uid, { ...existing, ...data });
-        },
-      }),
-    };
-  }
-}
-
-class FakeCheckoutStripe implements CheckoutStripeClient {
-  readonly createdCustomers: Stripe.CustomerCreateParams[] = [];
-  readonly createdCustomerOptions: Array<Stripe.RequestOptions | undefined> = [];
-  readonly priceLookups: Stripe.PriceListParams[] = [];
-  readonly createdSessions: Stripe.Checkout.SessionCreateParams[] = [];
-  private readonly pricesByLookupKey: Map<string, string>;
-  nextCustomerId = 'cus_test_new';
-  nextSessionUrl: string | null = 'https://checkout.stripe.com/c/pay/cs_test_123';
-
-  constructor(pricesByLookupKey: Record<string, string>) {
-    this.pricesByLookupKey = new Map(Object.entries(pricesByLookupKey));
-  }
-
-  readonly customers = {
-    create: async (params: Stripe.CustomerCreateParams, options?: Stripe.RequestOptions) => {
-      this.createdCustomers.push(params);
-      this.createdCustomerOptions.push(options);
-      return { id: this.nextCustomerId };
-    },
-  };
-
-  readonly prices = {
-    list: async (params: Stripe.PriceListParams) => {
-      this.priceLookups.push(params);
-      const keys = params.lookup_keys ?? [];
-      const data = keys
-        .map((key) => this.pricesByLookupKey.get(key))
-        .filter((id): id is string => id !== undefined)
-        .map((id) => ({ id }));
-      return { data };
-    },
-  };
-
-  readonly checkout = {
-    sessions: {
-      create: async (params: Stripe.Checkout.SessionCreateParams) => {
-        this.createdSessions.push(params);
-        return { url: this.nextSessionUrl };
-      },
-    },
-  };
-}
-
-function makeDeps(
-  users: Record<string, UserDoc> = {},
-  prices: Record<string, string> = {
-    student_plus_preadmitere: 'price_preadmitere_1',
-    student_plus_admitere: 'price_admitere_1',
-    student_plus_monthly: 'price_monthly_1',
-  },
-): { deps: CheckoutDeps; db: FakeCheckoutFirestore; stripe: FakeCheckoutStripe } {
-  const db = new FakeCheckoutFirestore(users);
-  const stripe = new FakeCheckoutStripe(prices);
-  return {
-    deps: { db, stripe, siteOrigin: SITE_ORIGIN },
-    db,
-    stripe,
-  };
-}
-
-function assertHttpsErrorCode(error: unknown, expectedCode: string): boolean {
-  assert.ok(error instanceof HttpsError, `expected HttpsError, got ${String(error)}`);
-  assert.equal(error.code, expectedCode);
-  return true;
+async function buy(data: unknown, user: UserDoc = RETURNING_BUYER) {
+  const { deps, db, stripe } = makeCheckoutDeps({ [UID]: user }, BENCH);
+  const { url } = await handleCreateCheckoutSession({ auth: { uid: UID }, data }, deps);
+  const [session] = stripe.createdSessions;
+  assert.ok(session);
+  return { url, session, db, stripe };
 }
 
 describe('handleCreateCheckoutSession', () => {
-  it('rejects a signed-out caller with unauthenticated', async () => {
-    const { deps, db, stripe } = makeDeps();
-    const request: CheckoutCallableRequest = {
-      auth: undefined,
-      data: { billing: 'preadmitere', cancelPath: '/informatii' },
-    };
-
-    await assert.rejects(
-      () => handleCreateCheckoutSession(request, deps),
-      (err) => assertHttpsErrorCode(err, 'unauthenticated'),
-    );
-    assert.equal(stripe.createdCustomers.length, 0);
-    assert.equal(stripe.createdSessions.length, 0);
-    assert.equal(db.writes.length, 0);
-  });
-
-  it('rejects invalid input with invalid-argument', async () => {
-    const { deps, stripe } = makeDeps({ 'uid-1': { status: 'free', email: 'elev@example.com' } });
-    const invalidInputs: unknown[] = [{}, { billing: 'yearly' }, null];
-
-    for (const data of invalidInputs) {
-      await assert.rejects(
-        () =>
-          handleCreateCheckoutSession(
-            { auth: { uid: 'uid-1', token: { email: 'elev@example.com' } }, data },
-            deps,
-          ),
-        (err) => assertHttpsErrorCode(err, 'invalid-argument'),
+  for (const { item, lookupKey, successPath, sessionParams } of [
+    {
+      item: { billing: 'monthly' },
+      lookupKey: 'student_plus_monthly',
+      successPath: '/profil?checkout=success',
+      sessionParams: { mode: 'subscription', subscription_data: { metadata: { uid: UID } } },
+    },
+    {
+      item: { billing: 'preadmitere' },
+      lookupKey: 'student_plus_preadmitere',
+      successPath: '/profil?checkout=success',
+      sessionParams: { mode: 'payment' },
+    },
+    {
+      item: { billing: 'admitere' },
+      lookupKey: 'student_plus_admitere',
+      successPath: '/profil?checkout=success',
+      sessionParams: { mode: 'payment' },
+    },
+    {
+      item: TEST_SIMULATION,
+      lookupKey: 'simulation_test',
+      successPath: '/simulare-test?checkout=success',
+      sessionParams: { mode: 'payment' },
+    },
+  ]) {
+    it(`opens a Checkout Session with the withdrawal waiver for ${lookupKey}`, async () => {
+      const { url, session, db, stripe } = await buy(
+        { ...item, cancelPath: '/informatii' },
+        { status: 'free' },
       );
-    }
-    assert.equal(stripe.createdSessions.length, 0);
+
+      assert.equal(url, 'https://checkout.stripe.com/c/pay/cs_test_123');
+      assert.deepEqual(stripe.priceLookups, [{ lookup_keys: [lookupKey], active: true, limit: 1 }]);
+      assert.deepEqual(db.writes, [{ uid: UID, data: { stripeCustomerId: 'cus_new' } }]);
+
+      const { custom_text: customText, ...params } = session;
+      assert.deepEqual(params, {
+        ...sessionParams,
+        metadata: item,
+        locale: 'ro',
+        customer: 'cus_new',
+        client_reference_id: UID,
+        line_items: [{ price: `price_of_${lookupKey}`, quantity: 1 }],
+        consent_collection: { terms_of_service: 'required' },
+        success_url: `${SITE_ORIGIN}${successPath}`,
+        cancel_url: `${SITE_ORIGIN}/informatii`,
+      });
+      assert.match(
+        JSON.stringify(customText?.terms_of_service_acceptance),
+        /dreptul de retragere de 14 zile/,
+      );
+    });
+  }
+
+  it('reuses the Stripe Customer of a returning buyer', async () => {
+    const { session, db, stripe } = await buy({ billing: 'admitere' });
+
+    assert.equal(session.customer, 'cus_existing');
+    assert.deepEqual(stripe.createdCustomers, []);
+    assert.deepEqual(db.writes, []);
   });
 
-  it('refuses Student Plus checkout for a Paid account with failed-precondition', async () => {
-    const { deps, stripe } = makeDeps({
-      'uid-paid': { status: 'paid', billing: 'preadmitere', email: 'paid@example.com' },
-    });
+  for (const { source, tokenEmail, user, email } of [
+    { source: 'the sign-in token', tokenEmail: 'token@example.com', user: {}, email: 'token@example.com' },
+    { source: 'the user document', user: { email: 'stored@example.com' }, email: 'stored@example.com' },
+    { source: 'neither', user: {}, email: undefined },
+  ]) {
+    it(`creates one Customer per account, with the email from ${source}`, async () => {
+      const { deps, stripe } = makeCheckoutDeps({ [UID]: user });
+      const auth = { uid: UID, token: { email: tokenEmail } };
 
-    await assert.rejects(
-      () =>
-        handleCreateCheckoutSession(
-          {
-            auth: { uid: 'uid-paid', token: { email: 'paid@example.com' } },
-            data: { billing: 'admitere', cancelPath: '/profil' },
-          },
-          deps,
-        ),
-      (err) => assertHttpsErrorCode(err, 'failed-precondition'),
-    );
-    assert.equal(stripe.createdCustomers.length, 0);
-    assert.equal(stripe.createdSessions.length, 0);
-  });
+      await handleCreateCheckoutSession({ auth, data: { billing: 'preadmitere' } }, deps);
 
-  it('refuses Student Plus checkout for a Pending-cancellation account with failed-precondition', async () => {
-    const { deps, stripe } = makeDeps({
-      'uid-pending': { status: 'pending_cancellation', billing: 'monthly', email: 'pending@example.com' },
-    });
-
-    await assert.rejects(
-      () =>
-        handleCreateCheckoutSession(
-          {
-            auth: { uid: 'uid-pending', token: { email: 'pending@example.com' } },
-            data: { billing: 'preadmitere', cancelPath: '/profil' },
-          },
-          deps,
-        ),
-      (err) => assertHttpsErrorCode(err, 'failed-precondition'),
-    );
-    assert.equal(stripe.createdSessions.length, 0);
-  });
-
-  it('creates a Stripe Customer once, stores stripeCustomerId, requires the withdrawal waiver, and returns the Checkout URL for Preadmitere', async () => {
-    const { deps, db, stripe } = makeDeps({
-      'uid-free': { status: 'free', email: 'elev@example.com' },
-    });
-
-    const result = await handleCreateCheckoutSession(
-      {
-        auth: { uid: 'uid-free', token: { email: 'elev@example.com' } },
-        data: { billing: 'preadmitere', cancelPath: '/informatii' },
-      },
-      deps,
-    );
-
-    assert.equal(result.url, 'https://checkout.stripe.com/c/pay/cs_test_123');
-
-    assert.equal(stripe.createdCustomers.length, 1);
-    assert.equal(stripe.createdCustomers[0]?.email, 'elev@example.com');
-
-    assert.equal(db.writes.length, 1);
-    assert.deepEqual(db.writes[0], {
-      uid: 'uid-free',
-      data: { stripeCustomerId: 'cus_test_new' },
-      options: { merge: true },
-    });
-
-    assert.equal(stripe.priceLookups.length, 1);
-    assert.deepEqual(stripe.priceLookups[0]?.lookup_keys, ['student_plus_preadmitere']);
-
-    assert.equal(stripe.createdSessions.length, 1);
-    const session = stripe.createdSessions[0];
-    assert.ok(session);
-    assert.equal(session.mode, 'payment');
-    assert.equal(session.customer, 'cus_test_new');
-    assert.equal(session.client_reference_id, 'uid-free');
-    assert.deepEqual(session.line_items, [{ price: 'price_preadmitere_1', quantity: 1 }]);
-    assert.equal(session.metadata?.['billing'], 'preadmitere');
-    assert.equal(session.consent_collection?.terms_of_service, 'required');
-
-    const tosAcceptance = session.custom_text?.terms_of_service_acceptance;
-    const waiverText =
-      typeof tosAcceptance === 'object' && tosAcceptance !== null ? tosAcceptance.message : '';
-    assert.ok(waiverText.length > 0, 'expected Romanian withdrawal waiver custom_text');
-    assert.match(waiverText, /14/, 'withdrawal waiver must mention the 14-day right of withdrawal');
-    assert.match(waiverText, /retragere/i, 'withdrawal waiver must be in Romanian (retragere)');
-
-    assert.ok(
-      session.success_url?.startsWith(`${SITE_ORIGIN}/profil?checkout=success`),
-      `expected success_url to target /profil?checkout=success, got ${String(session.success_url)}`,
-    );
-    assert.equal(session.cancel_url, `${SITE_ORIGIN}/informatii`);
-  });
-
-  it('reuses an existing stripeCustomerId for Admitere without creating another Customer', async () => {
-    const { deps, db, stripe } = makeDeps({
-      'uid-existing': {
-        status: 'free',
-        email: 'existing@example.com',
-        stripeCustomerId: 'cus_existing_42',
-      },
-    });
-
-    const result = await handleCreateCheckoutSession(
-      {
-        auth: { uid: 'uid-existing', token: { email: 'existing@example.com' } },
-        data: { billing: 'admitere', cancelPath: '/simulari' },
-      },
-      deps,
-    );
-
-    assert.equal(result.url, 'https://checkout.stripe.com/c/pay/cs_test_123');
-    assert.equal(stripe.createdCustomers.length, 0);
-    assert.equal(db.writes.length, 0);
-
-    assert.deepEqual(stripe.priceLookups[0]?.lookup_keys, ['student_plus_admitere']);
-    const session = stripe.createdSessions[0];
-    assert.ok(session);
-    assert.equal(session.mode, 'payment');
-    assert.equal(session.customer, 'cus_existing_42');
-    assert.equal(session.client_reference_id, 'uid-existing');
-    assert.deepEqual(session.line_items, [{ price: 'price_admitere_1', quantity: 1 }]);
-    assert.equal(session.metadata?.['billing'], 'admitere');
-    assert.equal(session.consent_collection?.terms_of_service, 'required');
-    assert.equal(session.cancel_url, `${SITE_ORIGIN}/simulari`);
-  });
-
-  it('keeps cancel_url on the site origin when cancelPath is missing or points off-site', async () => {
-    const { deps, stripe } = makeDeps({
-      'uid-free': { status: 'free', email: 'elev@example.com', stripeCustomerId: 'cus_1' },
-    });
-
-    for (const cancelPath of [undefined, 'https://evil.example/phish', '//evil.example/phish']) {
-      await handleCreateCheckoutSession(
+      assert.deepEqual(stripe.createdCustomers, [
         {
-          auth: { uid: 'uid-free', token: { email: 'elev@example.com' } },
-          data:
-            cancelPath === undefined ? { billing: 'preadmitere' } : { billing: 'preadmitere', cancelPath },
+          params: { ...(email && { email }), metadata: { uid: UID } },
+          options: { idempotencyKey: `customer-${UID}` },
         },
-        deps,
+      ]);
+    });
+  }
+
+  for (const [cancelPath, cancelUrl] of [
+    ['/profil?tab=1', `${SITE_ORIGIN}/profil?tab=1`],
+    [undefined, `${SITE_ORIGIN}/`],
+    ['https://evil.example/phish', `${SITE_ORIGIN}/`],
+    ['//evil.example/phish', `${SITE_ORIGIN}/`],
+    ['\\\\evil.example/phish', `${SITE_ORIGIN}/`],
+    ['https://admiterepoli.com.evil.example/phish', `${SITE_ORIGIN}/`],
+    ['javascript:alert(1)', `${SITE_ORIGIN}/`],
+    ['http://[', `${SITE_ORIGIN}/`],
+  ]) {
+    it(`cancelling returns to ${cancelUrl} for cancelPath ${cancelPath}`, async () => {
+      const { session } = await buy({ billing: 'preadmitere', cancelPath });
+      assert.equal(session.cancel_url, cancelUrl);
+    });
+  }
+
+  for (const status of ['paid', 'pending_cancellation'] as const) {
+    it(`sells a simulation to a ${status} account`, async () => {
+      const { session } = await buy(TEST_SIMULATION, { ...RETURNING_BUYER, status });
+      assert.deepEqual(session.metadata, TEST_SIMULATION);
+    });
+  }
+
+  const refusals: Array<{
+    name: string;
+    data: unknown;
+    code: string;
+    user?: UserDoc;
+    isSignedOut?: boolean;
+    deployment?: { allowTestSimulation?: boolean };
+  }> = [
+    { name: 'a signed-out caller', data: { billing: 'monthly' }, code: 'unauthenticated', isSignedOut: true },
+    ...[null, {}, { billing: 'yearly' }].map((data) => ({
+      name: `the order ${JSON.stringify(data)}`,
+      data,
+      code: 'invalid-argument',
+    })),
+    ...[null, '', 42, 'simulare-inexistenta', 'simulare_09_05', 'simulare-21-07'].map((simulationId) => ({
+      name: `the unknown or unpriced simulation ${JSON.stringify(simulationId)}`,
+      data: { simulationId },
+      code: 'invalid-argument',
+    })),
+    {
+      name: 'the test simulation unless the deployment allows it',
+      data: TEST_SIMULATION,
+      code: 'invalid-argument',
+      deployment: {},
+    },
+    ...(['paid', 'pending_cancellation'] as const).flatMap((status) =>
+      BILLING_IDS.map((billing) => ({
+        name: `${billing} for a ${status} account`,
+        data: { billing },
+        code: 'failed-precondition',
+        user: { status },
+      })),
+    ),
+    ...(['free', 'paid'] as const).map((status) => ({
+      name: `a simulation that a ${status} account already owns`,
+      data: TEST_SIMULATION,
+      code: 'failed-precondition',
+      user: { status, purchasedSimulations: ['simulation_test'] },
+    })),
+  ];
+  for (const { name, data, code, user = {}, isSignedOut, deployment = BENCH } of refusals) {
+    it(`refuses ${name} without touching Stripe`, async () => {
+      const { deps, db, stripe } = makeCheckoutDeps({ [UID]: user }, deployment);
+      const auth = isSignedOut ? undefined : { uid: UID };
+
+      await assert.rejects(handleCreateCheckoutSession({ auth, data }, deps), (error) =>
+        assertHttpsErrorCode(error, code),
       );
-      const session = stripe.createdSessions.at(-1);
-      assert.ok(session);
-      assert.ok(session.cancel_url);
-      assert.ok(session.cancel_url.startsWith(`${SITE_ORIGIN}/`), `unsafe cancel_url: ${session.cancel_url}`);
-      assert.ok(!session.cancel_url.includes('evil.example'));
-    }
+      assert.deepEqual(stripe.priceLookups, []);
+      assert.deepEqual(stripe.createdCustomers, []);
+      assert.deepEqual(stripe.createdSessions, []);
+      assert.deepEqual(db.writes, []);
+    });
+  }
+
+  it('fails without opening a Checkout Session when Stripe has no price for the lookup key', async () => {
+    const { deps, stripe } = makeCheckoutDeps({ [UID]: RETURNING_BUYER }, { hasPrices: false });
+
+    const errorLogs = await countErrorLogs(() =>
+      assert.rejects(
+        handleCreateCheckoutSession({ auth: { uid: UID }, data: { billing: 'monthly' } }, deps),
+        (error) => assertHttpsErrorCode(error, 'internal'),
+      ),
+    );
+    assert.equal(errorLogs, 1);
+    assert.deepEqual(stripe.createdSessions, []);
   });
 
-  it('fails without creating a Checkout Session when no Stripe price matches the lookup key', async () => {
-    const { deps, stripe } = makeDeps(
-      { 'uid-free': { status: 'free', email: 'elev@example.com', stripeCustomerId: 'cus_1' } },
-      {},
-    );
+  it('fails when Stripe returns a Checkout Session without a URL', async () => {
+    const { deps, stripe } = makeCheckoutDeps({ [UID]: RETURNING_BUYER });
+    stripe.sessionUrl = null;
 
     await assert.rejects(
-      () =>
-        handleCreateCheckoutSession(
-          {
-            auth: { uid: 'uid-free', token: { email: 'elev@example.com' } },
-            data: { billing: 'preadmitere', cancelPath: '/' },
-          },
-          deps,
-        ),
-      (err) => err instanceof HttpsError,
-    );
-    assert.equal(stripe.createdSessions.length, 0);
-  });
-
-  it('passes customer idempotency key and uid metadata, and falls back to Firestore email or omits it', async () => {
-    const { deps, db, stripe } = makeDeps({
-      'uid-doc-email': { status: 'free', email: 'stored@example.com' },
-    });
-
-    await handleCreateCheckoutSession(
-      { auth: { uid: 'uid-doc-email' }, data: { billing: 'preadmitere', cancelPath: '/profil?tab=1' } },
-      deps,
-    );
-    assert.deepEqual(stripe.createdCustomers[0], {
-      email: 'stored@example.com',
-      metadata: { uid: 'uid-doc-email' },
-    });
-    assert.deepEqual(stripe.createdCustomerOptions[0], { idempotencyKey: 'customer-uid-doc-email' });
-    assert.equal(stripe.createdSessions[0]?.locale, 'ro');
-    assert.equal(stripe.createdSessions[0]?.cancel_url, `${SITE_ORIGIN}/profil?tab=1`);
-
-    await handleCreateCheckoutSession({ auth: { uid: 'uid-no-doc' }, data: { billing: 'admitere' } }, deps);
-    assert.deepEqual(stripe.createdCustomers[1], { metadata: { uid: 'uid-no-doc' } });
-    assert.equal(db.writes.at(-1)?.uid, 'uid-no-doc');
-  });
-
-  it('rejects javascript:, backslash, and lookalike-host cancelPath values back to site home', async () => {
-    const { deps, stripe } = makeDeps({
-      'uid-free': { status: 'free', stripeCustomerId: 'cus_1' },
-    });
-
-    for (const cancelPath of [
-      'javascript:alert(1)',
-      '\\\\evil.example/phish',
-      'https://admiterepoli.com.evil.example/phish',
-    ]) {
-      await handleCreateCheckoutSession(
-        { auth: { uid: 'uid-free' }, data: { billing: 'preadmitere', cancelPath } },
-        deps,
-      );
-      assert.equal(stripe.createdSessions.at(-1)?.cancel_url, `${SITE_ORIGIN}/`);
-    }
-  });
-
-  it('fails with internal when Stripe returns a Checkout Session without a URL', async () => {
-    const { deps, stripe } = makeDeps({
-      'uid-free': { status: 'free', stripeCustomerId: 'cus_1' },
-    });
-    stripe.nextSessionUrl = null;
-
-    await assert.rejects(
-      () =>
-        handleCreateCheckoutSession(
-          { auth: { uid: 'uid-free' }, data: { billing: 'preadmitere', cancelPath: '/' } },
-          deps,
-        ),
-      (err) => assertHttpsErrorCode(err, 'internal'),
+      handleCreateCheckoutSession({ auth: { uid: UID }, data: { billing: 'monthly' } }, deps),
+      (error) => assertHttpsErrorCode(error, 'internal'),
     );
   });
 });

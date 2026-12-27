@@ -1,156 +1,74 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { HttpsError } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
 import type { UserDoc } from '../../shared/firestore.js';
-import {
-  handleCreatePortalSession,
-  type PortalCallableRequest,
-  type PortalDeps,
-  type PortalFirestore,
-  type PortalStripeClient,
-} from './stripe-portal.js';
+import { handleCreatePortalSession, type PortalDeps } from './stripe-portal.js';
+import { assertHttpsErrorCode, FakeUsersFirestore, SITE_ORIGIN } from './stripe-test-helpers.js';
 
-const SITE_ORIGIN = 'https://admiterepoli.com';
+const UID = 'uid-1';
+const PORTAL_URL = 'https://billing.stripe.com/p/session/bps_test_123';
 
-class FakePortalFirestore implements PortalFirestore {
-  private readonly users: Map<string, UserDoc>;
-
-  constructor(users: Record<string, UserDoc> = {}) {
-    this.users = new Map(Object.entries(users));
-  }
-
-  collection(path: 'users') {
-    assert.equal(path, 'users');
-    return {
-      doc: (uid: string) => ({
-        get: async () => {
-          const doc = this.users.get(uid);
-          return {
-            exists: doc !== undefined,
-            data: () => doc,
-          };
+function makePortalDeps(users: Record<string, UserDoc>) {
+  const createdSessions: Stripe.BillingPortal.SessionCreateParams[] = [];
+  const deps: PortalDeps = {
+    db: new FakeUsersFirestore(users),
+    stripe: {
+      billingPortal: {
+        sessions: {
+          create: async (params) => {
+            createdSessions.push(params);
+            return { url: PORTAL_URL };
+          },
         },
-      }),
-    };
-  }
-}
-
-class FakePortalStripe implements PortalStripeClient {
-  readonly createdSessions: Stripe.BillingPortal.SessionCreateParams[] = [];
-  nextPortalUrl = 'https://billing.stripe.com/p/session/bps_test_123';
-
-  readonly billingPortal = {
-    sessions: {
-      create: async (params: Stripe.BillingPortal.SessionCreateParams) => {
-        this.createdSessions.push(params);
-        return { url: this.nextPortalUrl };
       },
     },
+    siteOrigin: SITE_ORIGIN,
   };
-}
-
-function makeDeps(users: Record<string, UserDoc> = {}): {
-  deps: PortalDeps;
-  stripe: FakePortalStripe;
-} {
-  const db = new FakePortalFirestore(users);
-  const stripe = new FakePortalStripe();
-  return {
-    deps: { db, stripe, siteOrigin: SITE_ORIGIN },
-    stripe,
-  };
-}
-
-function assertHttpsErrorCode(error: unknown, expectedCode: string): boolean {
-  assert.ok(error instanceof HttpsError, `expected HttpsError, got ${String(error)}`);
-  assert.equal(error.code, expectedCode);
-  return true;
+  return { deps, createdSessions };
 }
 
 describe('handleCreatePortalSession', () => {
-  it('rejects a signed-out caller with unauthenticated', async () => {
-    const { deps, stripe } = makeDeps();
-    const request: PortalCallableRequest = { auth: undefined };
-
-    await assert.rejects(
-      () => handleCreatePortalSession(request, deps),
-      (err) => assertHttpsErrorCode(err, 'unauthenticated'),
-    );
-    assert.equal(stripe.createdSessions.length, 0);
-  });
-
-  it('fails with failed-precondition when the account has no user document or no stripeCustomerId', async () => {
-    const { deps, stripe } = makeDeps({
-      'uid-no-customer': { status: 'free', email: 'free@example.com' },
-      'uid-empty-customer': { status: 'paid', stripeCustomerId: '' },
-    });
-
-    for (const uid of ['uid-missing', 'uid-no-customer', 'uid-empty-customer']) {
-      await assert.rejects(
-        () => handleCreatePortalSession({ auth: { uid } }, deps),
-        (err) => assertHttpsErrorCode(err, 'failed-precondition'),
+  for (const { name, auth, users, code } of [
+    { name: 'a signed-out caller', auth: undefined, users: {}, code: 'unauthenticated' },
+    { name: 'an account without a document', auth: { uid: UID }, users: {}, code: 'failed-precondition' },
+    {
+      name: 'an account that never bought',
+      auth: { uid: UID },
+      users: { [UID]: { status: 'free' as const } },
+      code: 'failed-precondition',
+    },
+    {
+      name: 'an account with an empty Customer id',
+      auth: { uid: UID },
+      users: { [UID]: { status: 'paid' as const, stripeCustomerId: '' } },
+      code: 'failed-precondition',
+    },
+  ]) {
+    it(`refuses ${name}`, async () => {
+      const { deps, createdSessions } = makePortalDeps(users);
+      await assert.rejects(handleCreatePortalSession({ auth }, deps), (error) =>
+        assertHttpsErrorCode(error, code),
       );
-    }
-    assert.equal(stripe.createdSessions.length, 0);
-  });
+      assert.deepEqual(createdSessions, []);
+    });
+  }
 
-  it('returns a Customer Portal URL returning to /profil for every account with a stripeCustomerId', async () => {
-    const accounts: Array<{ uid: string; doc: UserDoc; customerId: string }> = [
-      {
-        uid: 'uid-monthly',
-        doc: {
-          status: 'paid',
-          billing: 'monthly',
-          stripeCustomerId: 'cus_monthly_1',
-          stripeSubscriptionId: 'sub_1',
-        },
-        customerId: 'cus_monthly_1',
-      },
-      {
-        uid: 'uid-pending',
-        doc: {
-          status: 'pending_cancellation',
-          billing: 'monthly',
-          stripeCustomerId: 'cus_pending_1',
-          stripeSubscriptionId: 'sub_2',
-        },
-        customerId: 'cus_pending_1',
-      },
-      {
-        uid: 'uid-fixed-term',
-        doc: {
-          status: 'paid',
-          billing: 'preadmitere',
-          stripeCustomerId: 'cus_fixed_1',
-        },
-        customerId: 'cus_fixed_1',
-      },
-      {
-        uid: 'uid-free-past-buyer',
-        doc: {
-          status: 'free',
-          stripeCustomerId: 'cus_past_1',
-        },
-        customerId: 'cus_past_1',
-      },
-    ];
+  const buyers: UserDoc[] = [
+    { status: 'paid', billing: 'monthly' },
+    { status: 'pending_cancellation', billing: 'monthly' },
+    { status: 'paid', billing: 'preadmitere' },
+    { status: 'free' },
+  ];
+  for (const buyer of buyers) {
+    it(`opens the Customer Portal for the buyer ${JSON.stringify(buyer)}, returning to /profil`, async () => {
+      const { deps, createdSessions } = makePortalDeps({ [UID]: { ...buyer, stripeCustomerId: 'cus_1' } });
 
-    const users = Object.fromEntries(accounts.map(({ uid, doc }) => [uid, doc]));
-    const { deps, stripe } = makeDeps(users);
-
-    for (const { uid, customerId } of accounts) {
-      const result = await handleCreatePortalSession({ auth: { uid } }, deps);
-      assert.equal(result.url, 'https://billing.stripe.com/p/session/bps_test_123');
-      const created = stripe.createdSessions.at(-1);
-      assert.deepEqual(created, {
-        customer: customerId,
-        return_url: `${SITE_ORIGIN}/profil`,
-        locale: 'ro',
-      });
-    }
-    assert.equal(stripe.createdSessions.length, accounts.length);
-  });
+      assert.deepEqual(await handleCreatePortalSession({ auth: { uid: UID } }, deps), { url: PORTAL_URL });
+      assert.deepEqual(createdSessions, [
+        { customer: 'cus_1', return_url: `${SITE_ORIGIN}/profil`, locale: 'ro' },
+      ]);
+    });
+  }
 });

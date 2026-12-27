@@ -76,22 +76,14 @@ const FUTURE = Timestamp.fromDate(new Date('2026-07-31T20:59:59Z'));
 describe('runExpireUsers', () => {
   it('expires Fixed-term paid accounts and migrated monthly accounts, while skipping Stripe Lunar accounts', async () => {
     const db = new FakeExpiryFirestore({
-      'fixed-preadmitere': {
-        status: 'paid',
-        billing: 'preadmitere',
-        accessUntil: PAST,
-      },
+      'fixed-preadmitere': { status: 'paid', billing: 'preadmitere', accessUntil: PAST },
       'fixed-admitere-with-old-sub': {
         status: 'paid',
         billing: 'admitere',
         stripeSubscriptionId: 'sub_old_cancelled',
         accessUntil: PAST,
       },
-      'migrated-monthly-pending': {
-        status: 'pending_cancellation',
-        billing: 'monthly',
-        accessUntil: PAST,
-      },
+      'migrated-monthly-pending': { status: 'pending_cancellation', billing: 'monthly', accessUntil: PAST },
       'stripe-lunar-active': {
         status: 'paid',
         billing: 'monthly',
@@ -104,25 +96,10 @@ describe('runExpireUsers', () => {
         stripeSubscriptionId: 'sub_stripe_live_2',
         accessUntil: PAST,
       },
-      'already-free': {
-        status: 'free',
-        billing: 'preadmitere',
-        accessUntil: PAST,
-      },
-      'legacy-trial': {
-        status: 'trial',
-        accessUntil: PAST,
-      },
-      'future-fixed-term': {
-        status: 'paid',
-        billing: 'admitere',
-        accessUntil: FUTURE,
-      },
-      'future-migrated-monthly': {
-        status: 'pending_cancellation',
-        billing: 'monthly',
-        accessUntil: FUTURE,
-      },
+      'already-free': { status: 'free', billing: 'preadmitere', accessUntil: PAST },
+      'legacy-trial': { status: 'trial', accessUntil: PAST },
+      'future-fixed-term': { status: 'paid', billing: 'admitere', accessUntil: FUTURE },
+      'future-migrated-monthly': { status: 'pending_cancellation', billing: 'monthly', accessUntil: FUTURE },
     });
 
     const expiredCount = await runExpireUsers(db, NOW);
@@ -144,43 +121,25 @@ describe('runExpireUsers', () => {
     }
   });
 
-  it('commits no batch and returns 0 when no accounts qualify to expire', async () => {
+  it('commits nothing when no account expired', async () => {
     const db = new FakeExpiryFirestore({
-      'stripe-lunar-active': {
-        status: 'paid',
-        billing: 'monthly',
-        stripeSubscriptionId: 'sub_active',
-        accessUntil: PAST,
-      },
-      'future-fixed': {
-        status: 'paid',
-        billing: 'preadmitere',
-        accessUntil: FUTURE,
-      },
+      future: { status: 'paid', billing: 'admitere', accessUntil: FUTURE },
     });
 
-    const expiredCount = await runExpireUsers(db, NOW);
-
-    assert.equal(expiredCount, 0);
+    assert.equal(await runExpireUsers(db, NOW), 0);
     assert.equal(db.committedBatches.length, 0);
   });
 
   it('splits writes into batches of at most 500 operations', async () => {
-    const users: Record<string, FakeUserRecord> = {};
-    for (let i = 0; i < 501; i++) {
-      users[`user-${i}`] = {
-        status: 'pending_cancellation',
-        billing: 'monthly',
-        accessUntil: PAST,
-      };
-    }
-    const db = new FakeExpiryFirestore(users);
+    const expired: FakeUserRecord = { status: 'pending_cancellation', billing: 'monthly', accessUntil: PAST };
+    const db = new FakeExpiryFirestore(
+      Object.fromEntries(Array.from({ length: 501 }, (_, index) => [`user-${index}`, expired])),
+    );
 
-    const expiredCount = await runExpireUsers(db, NOW);
-
-    assert.equal(expiredCount, 501);
-    assert.equal(db.committedBatches.length, 2);
-    assert.equal(db.committedBatches[0]?.length, 500);
-    assert.equal(db.committedBatches[1]?.length, 1);
+    assert.equal(await runExpireUsers(db, NOW), 501);
+    assert.deepEqual(
+      db.committedBatches.map((batch) => batch.length),
+      [500, 1],
+    );
   });
 });

@@ -9,7 +9,7 @@
  */
 import type { Timestamp } from 'firebase/firestore';
 
-import { STUDENT_PLUS_OFFERS } from '../../data/offers';
+import { isBillingId, STUDENT_PLUS_OFFERS } from '../../data/offers';
 import type { BillingId, UserDoc } from '../../types/firestore';
 import { hasStudentPlus } from '../../lib/firebase/access';
 import { buyStudentPlus } from '../../lib/firebase/student-plus-checkout';
@@ -32,10 +32,6 @@ const PRICE_LABELS: Record<BillingId, string> = {
   preadmitere: `<s style="color:var(--muted);font-size:0.85em">${preadmitere.oldPrice} RON</s> ${preadmitere.price} RON · ${preadmitere.period}`,
   admitere: `<s style="color:var(--muted);font-size:0.85em">${admitere.oldPrice} RON</s> ${admitere.price} RON · ${admitere.period}`,
 };
-
-function isBillingId(value: string | undefined): value is BillingId {
-  return value === 'monthly' || value === 'preadmitere' || value === 'admitere';
-}
 
 export function renderCheckoutMessage(message: string): void {
   const container = document.getElementById('profile-plan-content');
