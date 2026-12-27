@@ -163,11 +163,6 @@
   color: var(--lp-profile-card-title-color);
 }
 
-.lp-body .profile-card-title::before {
-  background: linear-gradient(135deg, #7BA0D9, #a78bfa);
-  box-shadow: 0 0 6px rgba(123, 160, 217, 0.4);
-}
-
 .lp-body .profile-card-title::after {
   background: var(--lp-profile-card-title-line);
 }
