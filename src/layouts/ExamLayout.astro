@@ -22,7 +22,7 @@
  *
  * What it renders:
  * - head: for paid simulations, the classic inline script that sets
- *   `window.simulationId` and, when the config has them, the label, buy URL
+ *   `window.simulationId` and, when the config has them, the label, price
  *   and gate start (`examGateStart`, `examGateStartLabel`), so the gate reads
  *   them before any module runs. KaTeX's stylesheet is bundled after the
  *   site CSS (see `Katex.astro`);
@@ -80,10 +80,10 @@ const js = (value: string): string => JSON.stringify(value).replace(/</g, '\\u00
 
 const startLines: string[] = [];
 if (config.access.kind === 'paid') {
-  const { simulationId, label, buyUrl } = config.access;
+  const { simulationId, label, price } = config.access;
   startLines.push(`window.simulationId = ${js(simulationId)};`);
   if (label !== undefined) startLines.push(`window.simulationLabel = ${js(label)};`);
-  if (buyUrl !== undefined) startLines.push(`window.simulationBuyUrl = ${js(buyUrl)};`);
+  if (price != null) startLines.push(`window.simulationPrice = ${price};`);
   if (config.startsAt !== undefined)
     startLines.push(`window.examGateStart = new Date(${js(config.startsAt)});`);
   if (config.startsAtLabel !== undefined) {

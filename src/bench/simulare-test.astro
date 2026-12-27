@@ -1,0 +1,19 @@
+---
+import ExamLayout from '../layouts/ExamLayout.astro';
+import exam from './test-simulation-exam';
+---
+
+<ExamLayout
+  title="Simulare de test | AdmiterePoli"
+  description="Simulare de test pentru plăți."
+  config={exam}
+>
+  <Fragment slot="scripts">
+    <script>
+      import exam from './test-simulation-exam';
+      import { mountExam } from '../lib/exam/results';
+
+      mountExam(exam, { saveTrack: false });
+    </script>
+  </Fragment>
+</ExamLayout>

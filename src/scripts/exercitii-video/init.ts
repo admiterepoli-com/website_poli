@@ -13,20 +13,20 @@ import { doc, getDoc, type Firestore } from 'firebase/firestore';
 
 import { exercitiiInfo, exercitiiMate } from '../../data/exercitii-video';
 import { auth, db } from '../../lib/firebase/app';
+import { buyStudentPlus } from '../../lib/firebase/student-plus-checkout';
 import { PAID_STATUSES, type UserDoc } from '../../types/firestore';
 import { renderGrids, setupTabs, type CardContext, type UserLevel } from './catalog';
 import { bindVideoModal, openVideoModal } from './modal';
 
 /** Current state of the page; `render()` redraws both grids from it. */
-const state: { userLevel: UserLevel; videoIds: Record<string, string>; email: string | null } = {
+const state: { userLevel: UserLevel; videoIds: Record<string, string> } = {
   userLevel: 'none',
   videoIds: {},
-  email: null,
 };
 
 function render(userLevel: UserLevel): void {
   state.userLevel = userLevel;
-  const ctx: CardContext = { userLevel, videoIds: state.videoIds, email: state.email };
+  const ctx: CardContext = { userLevel, videoIds: state.videoIds };
   renderGrids(ctx);
 }
 
@@ -57,23 +57,10 @@ function setupClicks(): void {
       return;
     }
     // "Upgrade acum"
-    const upBtn = e.target.closest('[data-upgrade-url]');
+    const upBtn = e.target.closest<HTMLButtonElement>('[data-buy-student-plus]');
     if (upBtn) {
       e.preventDefault();
-      if (state.userLevel === 'none') {
-        openAuthModal();
-      } else if (typeof window.openUpgradeModal === 'function') {
-        window.openUpgradeModal();
-      } else {
-        const raw = upBtn.getAttribute('data-upgrade-url');
-        if (raw) {
-          try {
-            window.open(decodeURIComponent(raw), '_blank', 'noopener,noreferrer');
-          } catch {
-            // A malformed URL is ignored, as on the legacy page.
-          }
-        }
-      }
+      void buyStudentPlus(upBtn, 'monthly', openAuthModal);
       return;
     }
     // Click pe card deblocat → deschide modal video
@@ -121,7 +108,6 @@ export function initExercitiiVideo(): void {
       render('none');
       return;
     }
-    state.email = user.email;
     try {
       const snap = await getDoc(doc(db, 'users', user.uid));
       const status = snap.exists() ? ((snap.data() as UserDoc).status ?? null) : null;

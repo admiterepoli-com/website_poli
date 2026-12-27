@@ -12,9 +12,9 @@ Live site: https://admiterepoli.com
   pre-rendered to plain HTML in `dist/`; the browser scripts are small TypeScript modules.
 - **Accounts and data**: Firebase Auth + Firestore (named database `admiterepoli`), used from
   the npm Firebase SDK.
-- **Payments**: Gumroad. A Cloud Function (`functions/`, Node 20, TypeScript) receives the
-  Gumroad webhook and updates the user's status in Firestore; scheduled functions expire
-  trials and fixed-term plans.
+- **Payments**: Stripe Checkout and Customer Portal. Cloud Functions (`functions/`, Node 22,
+  TypeScript) open them and receive the Stripe webhook, which updates the user's status in
+  Firestore; a scheduled function ends access after its last day.
 - **Other services**: Google Analytics 4 (only after cookie consent), Web3Forms (contact form),
   Google Apps Script (simulation results sheet), YouTube (video exercises).
 
@@ -78,7 +78,7 @@ src/
   scripts/           browser scripts of single pages (profile, exercitii-video, countdown, …)
   styles/            the global stylesheet, split into ordered partials (order matters)
 shared/              Firestore document types shared by the site and the Cloud Functions
-functions/           Cloud Functions (Gumroad webhook, scheduled expiries)
+functions/           Cloud Functions (Stripe checkout, portal and webhook, scheduled expiry)
 public/              files served as they are: images/, pdfs/, robots.txt, CNAME, .nojekyll
 scripts/             seo-check, seo-snapshot, visual
 ```
@@ -102,32 +102,38 @@ scripts/             seo-check, seo-snapshot, visual
    `2026-07-21.ts` for a paid simulation with the Informatică / Fizică choice, or
    `2026-03-21.ts` for a free one. `_schema.ts` documents and validates every field (a broken
    file fails the build). For a paid simulation, first add its entry to `PAID_SIMULATION_OFFERS`
-   in `src/data/offers.ts` (label, Gumroad page, price, start, end of sale; add the permalink to
-   `PaidSimulationId` too), then read `startsAt` / `startsAtLabel` / `access` from that entry as
-   `2026-07-21.ts` does: the gate opens at that moment and has no default. Never write a price,
-   link or date anywhere else.
+   in `src/data/offers.ts` (label, price, Stripe lookup key, start) and its id to
+   `PaidSimulationId`; add the price, lookup key and page to `SimulationSales` in
+   `shared/checkout.d.ts` and `PAID_SIMULATIONS` in `functions/src/paid-simulations.ts`. If it has
+   a price, also add it to the catalog in `scripts/stripe-setup.ts` and run `npm run stripe:setup`.
+   Then read `startsAt` / `startsAtLabel` / `access` from the offer as `2026-07-21.ts` does: the
+   gate opens at that moment and has no default. Never write a price or date in the page itself.
 2. Add `src/pages/simulare-<YYYY-MM-DD>.astro` on `ExamLayout`; copy the page of the simulation
    you started from.
 3. For a paid simulation, list it in `PAID_SIMULATIONS` (`src/lib/firebase/simulari-lock.ts`,
-   header and dropdown ids only; label and link come from `offers.ts`) and give its Gumroad permalink to `access.simulationId`; add it to the archive on
-   `simulari.astro`.
+   header and dropdown ids only; label and price come from `offers.ts`), give its id to
+   `access.simulationId` and add it to the archive on `simulari.astro`.
 
-### Change a price, a Gumroad link or a simulation date
+### Change a price or a simulation date
 
-Every commercial value lives in one file, `src/data/offers.ts`, and nowhere else:
+Edit commercial values in `src/data/offers.ts`. A simulation price also changes in the function files
+named above, and the type check fails until they agree:
 
-- `STUDENT_PLUS_OFFERS`: Student Plus prices and Gumroad products (landing page, plan
-  picker, profile page, every "Vezi Student Plus" button).
-- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, Gumroad page, price and start
+- `STUDENT_PLUS_OFFERS`: Student Plus prices (landing page, plan picker, profile page).
+- `PAID_SIMULATION_OFFERS`: for each paid simulation its label, price, Stripe lookup key and start
   time (simulation gate, archive lock and countdown on `/simulari`).
 
 ## Deployment
+
+The first live Stripe release follows [`docs/stripe-go-live.md`](docs/stripe-go-live.md).
 
 - **Site**: `.github/workflows/deploy.yml` builds and publishes `dist/` to GitHub Pages on every
   push to `main` (after the repository's Pages source is set to "GitHub Actions").
   `firebase.json` can also serve `dist/` from Firebase Hosting (`firebase deploy --only hosting`
   runs the build first).
-- **Cloud Functions**: `firebase deploy --only functions`. The webhook needs the
-  `WEBHOOK_TOKEN` environment variable; logs: `firebase functions:log --only gumroadWebhook`.
+- **Cloud Functions**: `firebase deploy --only functions`. They need the
+  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` secrets (`firebase functions:secrets:set`); logs:
+  `firebase functions:log --only stripeWebhook`.
+- **Firestore rules**: `firebase deploy --only firestore:rules` publishes `firestore.rules`.
 
 Changes reach `main` through pull requests; CI must be green.

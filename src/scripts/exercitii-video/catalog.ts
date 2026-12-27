@@ -6,7 +6,6 @@
  * No DOM access at import time, so `buildCard` / `renderCatalog` can be unit-tested in Node.
  */
 import { exercitiiInfo, exercitiiMate, type Lesson } from '../../data/exercitii-video';
-import { STUDENT_PLUS_URL } from '../../data/offers';
 
 /** What the visitor may watch: nothing (signed out), the free lessons, or everything. */
 export type UserLevel = 'none' | 'account' | 'plus';
@@ -19,8 +18,6 @@ export interface CardContext {
   userLevel: UserLevel;
   /** docId -> YouTube id, filled from Firestore for the lessons the user may watch. */
   videoIds: Readonly<Record<string, string>>;
-  /** Email of the signed-in user, prefilled in the Gumroad link of the Plus lock. */
-  email: string | null | undefined;
 }
 
 export function canWatch(lesson: Lesson, userLevel: UserLevel): boolean {
@@ -78,14 +75,12 @@ export function buildCard(ex: Lesson, ctx: CardContext, idx: number): string {
                                 <button type="button" class="ev-lock-btn" data-open-auth>Creează cont</button>
                             </div>`;
     } else {
-      const email = ctx.email ? encodeURIComponent(ctx.email) : '';
-      const url = `${STUDENT_PLUS_URL}?wanted=true${email ? '&email=' + email : ''}`;
       lockHtml = `
                             <div class="ev-lock is-plus">
                                 <div class="ev-plus-badge">Student Plus</div>
                                 ${SVG_STAR}
                                 <p class="ev-lock-text">Disponibil cu Student Plus</p>
-                                <button type="button" class="ev-lock-btn" data-upgrade-url="${encodeURIComponent(url)}">Upgrade acum</button>
+                                <button type="button" class="ev-lock-btn" data-buy-student-plus>Upgrade acum</button>
                             </div>`;
     }
   }

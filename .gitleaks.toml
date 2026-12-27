@@ -1,0 +1,11 @@
+title = "admiterepoli.com"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Stripe price lookup keys, and fake Stripe test keys made of lower-case words"
+regexes = [
+  '''^(?:[\w .-]+[:=] ?['"])?(?:simulation|student_plus)(?:_[a-z0-9]+)+['"]?$''',
+  '''^(?:[\w .-]+[:=] ?['"])?(?:sk|rk|whsec)_test(?:_[a-z]+)+['"]?$''',
+]

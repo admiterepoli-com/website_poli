@@ -1,0 +1,18 @@
+# Written by init-project.sh. max_workers is set per machine in ~/.config/theblueprint/factory.yml.
+merge_into: feature-branch
+planner:
+  agent: claude
+  model: opus
+  effort: high
+worker:
+  agent: claude
+  model: opus
+  effort: medium
+tester:
+  agent: antigravity
+  model: gemini-4-neon
+  effort: medium
+reviewer:
+  agent: antigravity
+  model: gemini-4-neon
+  effort: medium

@@ -393,7 +393,7 @@ export default defineSimulation({
   // Start time and label live in src/data/offers.ts (#144).
   startsAt: OFFER.startsAt,
   startsAtLabel: OFFER.startsAtLabel,
-  access: { kind: 'paid', simulationId: 'simulare-21-07', label: OFFER.label },
+  access: { kind: 'paid', simulationId: 'simulare-21-07', label: OFFER.label, price: OFFER.price },
   trackSelection: true,
   tracks: [
     {

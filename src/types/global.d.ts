@@ -3,7 +3,8 @@
  * Anything put on `window` must be declared here.
  */
 import type renderMathInElement from 'katex/contrib/auto-render';
-import type { PaidSimulationId, SimulationResultInput } from './firestore';
+import type { SimulationId } from '../../shared/checkout';
+import type { SimulationResultInput } from './firestore';
 
 declare global {
   interface Window {
@@ -16,9 +17,9 @@ declare global {
     /** Set in the <head> of a simulation page, before any other script runs. */
     examGateStart?: Date;
     examGateStartLabel?: string;
-    simulationId?: PaidSimulationId;
+    simulationId?: SimulationId;
     simulationLabel?: string;
-    simulationBuyUrl?: string;
+    simulationPrice?: number;
 
     /** Exposed by the auth module for inline handlers and simulation pages. */
     openModal?: () => void;

@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import type { UserDoc, UserStatus } from '../../types/firestore';
-import { hasSimulationAccess } from './access';
+import { hasSimulationAccess, hasStudentPlus } from './access';
+
+describe('hasStudentPlus', () => {
+  it('is true for paid and pending_cancellation', () => {
+    expect(hasStudentPlus({ status: 'paid' })).toBe(true);
+    expect(hasStudentPlus({ status: 'pending_cancellation' })).toBe(true);
+  });
+
+  it('is false for free, trial, trial_pending, and missing status', () => {
+    expect(hasStudentPlus({ status: 'free' })).toBe(false);
+    expect(hasStudentPlus({ status: 'trial' })).toBe(false);
+    expect(hasStudentPlus({ status: 'trial_pending' })).toBe(false);
+    expect(hasStudentPlus({})).toBe(false);
+  });
+});
 
 const SIM = 'simulare-21-07';
 const OTHER_SIM = 'simulare_09_05';
@@ -122,7 +136,7 @@ describe('hasSimulationAccess', () => {
     });
 
     it('a cancelled subscription keeps access until it is moved to free', () => {
-      const data: UserDoc = { status: 'pending_cancellation', pendingCancellationAt: '2026-01-01T00:00:00Z' };
+      const data: UserDoc = { status: 'pending_cancellation', accessUntil: past };
       expect(hasSimulationAccess(data, SIM)).toBe(true);
     });
 

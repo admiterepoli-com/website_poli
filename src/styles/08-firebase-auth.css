@@ -294,6 +294,11 @@
   margin-bottom: 1rem;
 }
 .auth-error.visible { display: block; }
+.checkout-error {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.75rem 0 0;
+}
 
 /* ── Primary button (pill, black fill style) ─────────────────── */
 .auth-btn-primary {

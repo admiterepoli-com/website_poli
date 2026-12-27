@@ -10,8 +10,7 @@ import {
   type StudentPlusOffer,
 } from '../../data/offers';
 
-/** The two error boxes of the modal: `#auth-error-login` and `#auth-error-register`. */
-export type AuthPanelId = 'login' | 'register';
+export type AuthPanelId = 'login' | 'register' | 'plan';
 
 /** The two steps of the modal: `#auth-step-auth` and `#auth-step-plan`. */
 export type AuthStep = 'auth' | 'plan';
@@ -179,6 +178,17 @@ export function clearError(panelId: AuthPanelId): void {
   el.style.borderColor = '';
 }
 
+export function showPlanError(message: string): void {
+  if (!document.getElementById('auth-error-plan')) {
+    const box = document.createElement('div');
+    box.id = 'auth-error-plan';
+    box.className = 'auth-error';
+    box.setAttribute('role', 'alert');
+    document.getElementById('btn-select-plan')?.before(box);
+  }
+  showError('plan', message);
+}
+
 export function openModal(): void {
   const newsletterPopup: HTMLElement | null = document.getElementById('newsletter-popup');
   if (newsletterPopup && newsletterPopup.classList.contains('active')) {
@@ -192,11 +202,19 @@ export function openModal(): void {
   overlay?.classList.add('open');
 }
 
+export function openModalOnRegister(): void {
+  openModal();
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('.auth-toggle-btn[data-tab="register"]')?.click();
+  });
+}
+
 export function closeModal(): void {
   const overlay: HTMLElement | null = document.getElementById('auth-modal-overlay');
   overlay?.classList.remove('open');
   clearError('login');
   clearError('register');
+  clearError('plan');
 }
 
 export function showStep(step: AuthStep): void {

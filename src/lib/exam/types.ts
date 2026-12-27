@@ -12,7 +12,7 @@
  * - a *track* is the exam variant a candidate sits (Mate + Info, Mate + Fizică).
  */
 
-import type { PaidSimulationId } from '../../types/firestore';
+import type { SimulationId } from '../../../shared/checkout';
 
 /* ── Problems ─────────────────────────────────────────────────── */
 
@@ -104,12 +104,12 @@ export type ExamAccess =
   /** Behind the exam gate: Student Plus or a separate purchase (simulations 3 and 4). */
   | {
       kind: 'paid';
-      /** `window.simulationId`: the Gumroad permalink stored in `purchasedSimulations`. */
-      simulationId: PaidSimulationId;
+      /** `window.simulationId`: the value stored in `purchasedSimulations`. */
+      simulationId: SimulationId;
       /** `window.simulationLabel`, e.g. `Simularea #4`. Simulation 3 does not set it. */
       label?: string;
-      /** `window.simulationBuyUrl`. Absent when the simulation is not sold separately. */
-      buyUrl?: string;
+      /** `window.simulationPrice`, in RON. Absent or `null` when the simulation is not sold separately. */
+      price?: number | null;
     };
 
 export interface TimerRules {
