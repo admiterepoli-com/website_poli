@@ -11,7 +11,13 @@
 import { onAuthStateChanged } from 'firebase/auth';
 
 import { auth } from './app';
-import { injectNavButton, injectMobileAuthItem, updateNavButton, bindAuthHandlers } from './auth';
+import {
+  injectNavButton,
+  injectMobileAuthItem,
+  showRememberedNavUser,
+  updateNavButton,
+  bindAuthHandlers,
+} from './auth';
 import { applyExamGate } from './exam-gate';
 import {
   injectModal,
@@ -39,6 +45,7 @@ window.saveSimulationResult = saveSimulationResult;
 function init(): void {
   injectNavButton();
   injectMobileAuthItem();
+  showRememberedNavUser();
   injectModal();
 
   const overlay: HTMLElement | null = document.getElementById('auth-modal-overlay');

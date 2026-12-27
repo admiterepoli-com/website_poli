@@ -28,6 +28,7 @@ import {
   type AuthPanelId,
 } from './modal';
 import { errorInfo } from './errors';
+import { readNavHint, saveNavHint } from './nav-hint';
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -50,6 +51,7 @@ export function injectNavButton(): void {
   const anchor: Element | null = actions || header;
   if (!anchor) return;
 
+  document.getElementById('nav-auth-wrapper')?.remove();
   const wrapper: HTMLDivElement = document.createElement('div');
   wrapper.id = 'nav-auth-wrapper';
   wrapper.style.display = 'none'; // Hidden until user is logged in
@@ -100,7 +102,25 @@ export async function googleSignIn(): Promise<void> {
 
 /* ── Actualizează navbar după schimbarea stării auth ─────────── */
 
-export function updateNavButton(user: Pick<User, 'displayName' | 'email'> | null): void {
+interface NavUser {
+  initials: string;
+  email: string;
+  label: string;
+}
+
+function navInitials(user: Pick<User, 'displayName' | 'email'>): string {
+  const displayName: string = (user.displayName || '').trim();
+  if (!displayName) return (user.email || '?').charAt(0).toUpperCase();
+  return displayName
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n.charAt(0))
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+function renderNavUser(user: NavUser | null): void {
   const trigger: HTMLElement | null = document.getElementById('nav-auth-trigger');
   const dropdown: HTMLElement | null = document.getElementById('auth-user-dropdown');
   const emailEl: HTMLElement | null = document.getElementById('auth-user-email');
@@ -112,17 +132,7 @@ export function updateNavButton(user: Pick<User, 'displayName' | 'email'> | null
 
   if (trigger) {
     if (user) {
-      const displayName: string = (user.displayName || '').trim();
-      const initials: string = displayName
-        ? displayName
-            .split(' ')
-            .filter(Boolean)
-            .map((n) => n.charAt(0))
-            .join('')
-            .toUpperCase()
-            .slice(0, 2)
-        : (user.email || '?').charAt(0).toUpperCase();
-      trigger.textContent = initials;
+      trigger.textContent = user.initials;
       trigger.classList.add('auth-logged-in');
       if (emailEl) emailEl.textContent = user.email;
     } else {
@@ -136,7 +146,23 @@ export function updateNavButton(user: Pick<User, 'displayName' | 'email'> | null
   const mobileEmail: HTMLElement | null = document.getElementById('nav-auth-mobile-email');
   if (mobileBtn) mobileBtn.style.display = user ? 'none' : '';
   if (mobileUser) mobileUser.style.display = user ? 'flex' : 'none';
-  if (mobileEmail) mobileEmail.textContent = user ? user.displayName || user.email : '';
+  if (mobileEmail) mobileEmail.textContent = user ? user.label : '';
+}
+
+/** Shows the user remembered from the previous page until Firebase reports the real auth state. */
+export function showRememberedNavUser(): void {
+  const initials = readNavHint();
+  if (initials) renderNavUser({ initials, email: '', label: '' });
+}
+
+export function updateNavButton(user: Pick<User, 'displayName' | 'email'> | null): void {
+  const initials = user ? navInitials(user) : null;
+  saveNavHint(initials);
+  renderNavUser(
+    user && initials
+      ? { initials, email: user.email ?? '', label: user.displayName || user.email || '' }
+      : null,
+  );
 }
 
 /* ── Handlere: navbar, login, înregistrare, logout ───────────── */
@@ -213,7 +239,7 @@ export function bindAuthHandlers(): void {
 
   // CTA "Înregistrează-te" → deschide modal pe tab-ul Register; avatar → dropdown
   trigger.addEventListener('click', () => {
-    if (auth.currentUser) {
+    if (trigger.classList.contains('auth-logged-in')) {
       dropdown?.classList.toggle('open');
     } else {
       openModalOnRegister();

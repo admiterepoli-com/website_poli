@@ -27,6 +27,7 @@ import Analytics from '../components/Analytics.astro';
 import CookieConsent from '../components/CookieConsent.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import NavAuthPreview from '../components/NavAuthPreview.astro';
 import NewsletterPopup, { type NoscriptText } from '../components/NewsletterPopup.astro';
 import SeoHead, { type FontSet } from '../components/SeoHead.astro';
 
@@ -90,6 +91,7 @@ const parts = { cookieConsent, header, footer, popup, auth };
     data-parts={import.meta.env.DEV ? JSON.stringify(parts) : undefined}
   >
     {parts.header && <Header variant={headerVariant} />}
+    {parts.header && parts.auth && <NavAuthPreview />}
     <slot />
     {parts.footer && <Footer iconAlt={footerIconAlt} />}
     <slot name="scripts" />
