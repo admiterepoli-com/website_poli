@@ -202,7 +202,6 @@ export function openModal(): void {
   overlay?.classList.add('open');
 }
 
-/** Opens the modal and switches it to the Register tab on the next frame. */
 export function openModalOnRegister(): void {
   openModal();
   requestAnimationFrame(() => {
