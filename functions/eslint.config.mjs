@@ -11,6 +11,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
+    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
     plugins: { comments: commentsPlugin },
     rules: {
       'comments/linked-comment': 'error',

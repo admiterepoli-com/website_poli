@@ -25,6 +25,7 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   ...astro.configs.recommended,
   {
+    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
     plugins: { comments: commentsPlugin },
     rules: {
       'comments/linked-comment': 'error',
