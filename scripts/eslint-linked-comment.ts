@@ -15,9 +15,17 @@ function isCheckedComment({ type, value }: Comment): boolean {
   return type !== 'Shebang' && !TOOL_DIRECTIVE.test(value);
 }
 
+function startsItsLine([start]: AST.Range, source: string): boolean {
+  const lineStart = source.lastIndexOf('\n', start - 1) + 1;
+  return source.slice(lineStart, start).trim() === '';
+}
+
 function continuesLineComment(previous: Comment | undefined, next: Comment, source: string): boolean {
   if (previous?.type !== 'Line' || next.type !== 'Line' || !previous.range || !next.range) return false;
-  return LINE_BREAK_AND_INDENT.test(source.slice(previous.range[1], next.range[0]));
+  return (
+    startsItsLine(previous.range, source) &&
+    LINE_BREAK_AND_INDENT.test(source.slice(previous.range[1], next.range[0]))
+  );
 }
 
 function groupLineComments(comments: readonly Comment[], source: string): [Comment, ...Comment[]][] {
