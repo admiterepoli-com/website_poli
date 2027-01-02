@@ -11,9 +11,11 @@
  * getPage() promise resolved, so pages could land out of order. Here all pages
  * are still requested at once, but they are appended strictly in page order.
  */
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
-import type { PDFPageProxy } from 'pdfjs-dist';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.js?url';
+// The legacy build polyfills the newest JS APIs the modern build calls, so
+// older phones still render: https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions#faq-support
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 const MAX_SCALE = 1.3;
 
@@ -27,7 +29,6 @@ function renderPage(container: HTMLElement, page: PDFPageProxy): void {
   canvas.style.display = 'block';
   canvas.style.margin = '0 auto 20px auto';
   const outputScale = window.devicePixelRatio || 1;
-  const context = canvas.getContext('2d');
   canvas.width = Math.floor(viewport.width * outputScale);
   canvas.height = Math.floor(viewport.height * outputScale);
   canvas.style.width = Math.floor(viewport.width) + 'px';
@@ -35,9 +36,8 @@ function renderPage(container: HTMLElement, page: PDFPageProxy): void {
 
   container.appendChild(canvas);
 
-  if (!context) return;
   page
-    .render({ canvasContext: context, viewport, transform: [outputScale, 0, 0, outputScale, 0, 0] })
+    .render({ canvas, viewport, transform: [outputScale, 0, 0, outputScale, 0, 0] })
     .promise.catch((error: unknown) => console.error(error));
 }
 
@@ -62,7 +62,7 @@ export function initPdfViewer(): void {
 
   GlobalWorkerOptions.workerSrc = workerSrc;
 
-  getDocument(url)
+  getDocument({ url })
     .promise.then(async (pdf) => {
       // Ask for every page up front (as legacy did), then place them in order.
       const pages: Promise<PDFPageProxy | null>[] = [];

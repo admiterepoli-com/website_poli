@@ -12,7 +12,7 @@ Live site: https://admiterepoli.com
   pre-rendered to plain HTML in `dist/`; the browser scripts are small TypeScript modules.
 - **Accounts and data**: Firebase Auth + Firestore (named database `admiterepoli`), used from
   the npm Firebase SDK.
-- **Payments**: Stripe Checkout and Customer Portal. Cloud Functions (`functions/`, Node 22,
+- **Payments**: Stripe Checkout and Customer Portal. Cloud Functions (`functions/`, Node 24,
   TypeScript) open them and receive the Stripe webhook, which updates the user's status in
   Firestore; a scheduled function ends access after its last day.
 - **Other services**: Google Analytics 4 (only after cookie consent), Web3Forms (contact form),
@@ -20,7 +20,8 @@ Live site: https://admiterepoli.com
 
 ## Run it
 
-Node 22 (see `.nvmrc`).
+Node 24.12 or a later 24 (`nvm install` reads `.nvmrc`; see
+[`docs/adr/0005-node-24.md`](docs/adr/0005-node-24.md)).
 
 ```bash
 npm ci

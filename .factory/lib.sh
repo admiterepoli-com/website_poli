@@ -68,6 +68,20 @@ check_node() (
   if has_script build; then step "node: build ($1)" "$pm" run build; fi
 )
 
+require_node_version() {
+  need node "https://nodejs.org"
+  local current major minimum
+  current="$(node --version)"
+  current="${current#v}"
+  major="$(cat .nvmrc)"
+  minimum="$(sed -n 's/.*"node": *">=\([0-9.]*\)".*/\1/p' package.json)"
+  [ -n "$minimum" ] || red "package.json needs engines.node in the form \">=x.y\""
+  if [ "${current%%.*}" = "$major" ] && printf '%s\n' "$minimum" "$current" | sort -V -C; then return; fi
+  printf 'setup: this project needs Node %s, version %s or later; you have %s. Run "nvm install", then ./setup again.\n' \
+    "$major" "$minimum" "$current" >&2
+  exit 1
+}
+
 setup_node() (
   cd "$1" || exit 1
   case "$(pm_for)" in

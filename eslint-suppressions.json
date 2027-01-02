@@ -1,0 +1,672 @@
+{
+  "astro.config.ts": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "eslint.config.js": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "playwright.config.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "scripts/legal-dates.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "scripts/migrate-gumroad-users.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "scripts/seo-check.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "scripts/seo-report.ts": {
+    "comments/linked-comment": {
+      "count": 17
+    }
+  },
+  "scripts/seo-snapshot.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "scripts/visual.approved.ts": {
+    "comments/linked-comment": {
+      "count": 17
+    }
+  },
+  "scripts/visual.config.ts": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "scripts/visual.ts": {
+    "comments/linked-comment": {
+      "count": 22
+    }
+  },
+  "shared/checkout.d.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "shared/firestore.d.ts": {
+    "comments/linked-comment": {
+      "count": 18
+    }
+  },
+  "src/components/Analytics.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/BaremTable.astro": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/components/Chevron.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/CookieConsent.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/Dropdown.astro": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/components/Footer.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/components/GateFallback.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/Header.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/Katex.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/components/NavAuthPreview.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/NewsletterPopup.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/PageHeader.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/components/PdfViewer.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/components/SectionHeader.astro": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/components/SeoHead.astro": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/components/SimArchiveEntry.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/content/AccentCard.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/components/content/CardGrid.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/components/content/ComparisonTable.astro": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/components/content/CtaBox.astro": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/components/content/MateriiBox.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/components/content/PillTag.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/content/SectionCard.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/components/content/types.ts": {
+    "comments/linked-comment": {
+      "count": 10
+    }
+  },
+  "src/components/landing/About.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/landing/Features.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/landing/Hero.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/landing/Pricing.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/components/landing/Subiecte.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/data/exercitii-video.ts": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/data/offers.ts": {
+    "comments/linked-comment": {
+      "count": 16
+    }
+  },
+  "src/data/pdf-pages/_pdf-pages.test.ts": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/data/pdf-pages/_schema.ts": {
+    "comments/linked-comment": {
+      "count": 17
+    }
+  },
+  "src/data/sim-archive.ts": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/data/simulations/2026-03-21.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/data/simulations/2026-03-26.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/data/simulations/2026-05-09.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/data/simulations/2026-07-21.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/data/simulations/_schema.ts": {
+    "comments/linked-comment": {
+      "count": 17
+    }
+  },
+  "src/data/simulations/simulations.test.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/data/sitemap.test.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/data/sitemap.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/layouts/BaseLayout.astro": {
+    "comments/linked-comment": {
+      "count": 13
+    }
+  },
+  "src/layouts/ExamLayout.astro": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/layouts/LegalLayout.astro": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/layouts/PdfPageLayout.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/lib/exam/render.ts": {
+    "comments/linked-comment": {
+      "count": 29
+    }
+  },
+  "src/lib/exam/results.ts": {
+    "comments/linked-comment": {
+      "count": 23
+    }
+  },
+  "src/lib/exam/scoring.test.ts": {
+    "comments/linked-comment": {
+      "count": 13
+    }
+  },
+  "src/lib/exam/scoring.ts": {
+    "comments/linked-comment": {
+      "count": 10
+    }
+  },
+  "src/lib/exam/state.ts": {
+    "comments/linked-comment": {
+      "count": 18
+    }
+  },
+  "src/lib/exam/timer.test.ts": {
+    "comments/linked-comment": {
+      "count": 12
+    }
+  },
+  "src/lib/exam/timer.ts": {
+    "comments/linked-comment": {
+      "count": 23
+    }
+  },
+  "src/lib/exam/types.ts": {
+    "comments/linked-comment": {
+      "count": 56
+    }
+  },
+  "src/lib/firebase/access.test.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/lib/firebase/access.ts": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/lib/firebase/app.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/lib/firebase/auth.ts": {
+    "comments/linked-comment": {
+      "count": 24
+    }
+  },
+  "src/lib/firebase/entry.ts": {
+    "comments/linked-comment": {
+      "count": 17
+    }
+  },
+  "src/lib/firebase/errors.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/lib/firebase/exam-gate.test.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/lib/firebase/exam-gate.ts": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/lib/firebase/modal.ts": {
+    "comments/linked-comment": {
+      "count": 8
+    }
+  },
+  "src/lib/firebase/nav-hint.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/lib/firebase/plans.ts": {
+    "comments/linked-comment": {
+      "count": 13
+    }
+  },
+  "src/lib/firebase/results.ts": {
+    "comments/linked-comment": {
+      "count": 5
+    }
+  },
+  "src/lib/firebase/simulari-lock.test.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/lib/firebase/simulari-lock.ts": {
+    "comments/linked-comment": {
+      "count": 17
+    }
+  },
+  "src/lib/format-date.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/lib/inline-script.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/404.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/[slug].astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/barem-simulare-admiterepoli-1.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/pages/barem-simulare-admiterepoli-2.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/pages/barem-simulare-admiterepoli-3.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/pages/barem-simulare-admiterepoli-4.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/pages/contact.astro": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/pages/cti-vs-is.astro": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/pages/etti-vs-cti.astro": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/pages/exercitii-video.astro": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/pages/index.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/informatii.astro": {
+    "comments/linked-comment": {
+      "count": 9
+    }
+  },
+  "src/pages/preadmitere-2026-informatica-barem.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/preadmitere-2026-matematica-barem.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/pages/profil.astro": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/pages/resurse.astro": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/pages/rezolvare-simulare-admiterepoli-4.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/simulare-2025-matematica-barem.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/simulare-2026-03-21.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/simulare-2026-03-26.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/simulare-2026-05-09.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/simulare-2026-07-21.astro": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/simulari.astro": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/pages/sitemap.xml.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/pages/subiecte.astro": {
+    "comments/linked-comment": {
+      "count": 10
+    }
+  },
+  "src/scripts/contact-form.ts": {
+    "comments/linked-comment": {
+      "count": 6
+    }
+  },
+  "src/scripts/cookie-consent.ts": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/scripts/countdown.ts": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/scripts/dropdown.ts": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/scripts/exercitii-video/catalog.ts": {
+    "comments/linked-comment": {
+      "count": 8
+    }
+  },
+  "src/scripts/exercitii-video/init.ts": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/scripts/exercitii-video/modal.ts": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/scripts/gate-fallback.ts": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/scripts/nav-auth-preview.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/scripts/nav-cursor.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/scripts/nav-scroll.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/scripts/nav.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/scripts/pdf-viewer.ts": {
+    "comments/linked-comment": {
+      "count": 5
+    }
+  },
+  "src/scripts/popup.ts": {
+    "comments/linked-comment": {
+      "count": 8
+    }
+  },
+  "src/scripts/profile/account.ts": {
+    "comments/linked-comment": {
+      "count": 7
+    }
+  },
+  "src/scripts/profile/format.ts": {
+    "comments/linked-comment": {
+      "count": 5
+    }
+  },
+  "src/scripts/profile/init.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/scripts/profile/plan.ts": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "src/scripts/profile/results.ts": {
+    "comments/linked-comment": {
+      "count": 3
+    }
+  },
+  "src/scripts/profile/types.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/types/firestore.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/types/global.test.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "tests/bench/fixtures.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "tests/e2e/exam.spec.ts": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  },
+  "tests/e2e/fixtures.ts": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "vitest.config.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  }
+}
