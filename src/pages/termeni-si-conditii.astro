@@ -5,13 +5,15 @@
  * as they are, except the payment passages (docs/adr/0004-legal-text-names-stripe.md). The legacy page has no inline <style> and no inline script
  * besides analytics.
  */
+import { FIXED_TERM_ACCESS_ENDS } from '../../functions/src/fixed-term-plans';
 import LegalLayout from '../layouts/LegalLayout.astro';
+import { formatLongDate } from '../lib/format-date';
 ---
 
 <LegalLayout
   title="Termeni și Condiții | AdmiterePoli"
   heading="Termeni și Condiții"
-  updated="Ultima actualizare: 4 aprilie 2026"
+  page="termeni-si-conditii"
 >
                 <div class="legal-section">
                     <h2>1. Acceptarea termenilor</h2>
@@ -74,8 +76,8 @@ import LegalLayout from '../layouts/LegalLayout.astro';
                     <p>Student Plus este disponibil în trei variante, conform opțiunii selectate la cumpărare:</p>
                     <ul>
                         <li><strong>Lunar</strong> — abonament care se reînnoiește automat în fiecare lună, până la anulare.</li>
-                        <li><strong>Până la Preadmitere</strong> — plată unică, acces până pe 5 aprilie 2027 inclusiv, fără reînnoire automată.</li>
-                        <li><strong>Până la Admitere</strong> — plată unică, acces până pe 31 iulie 2027 inclusiv, fără reînnoire automată.</li>
+                        <li><strong>Până la Preadmitere</strong> — plată unică, acces până pe {formatLongDate(FIXED_TERM_ACCESS_ENDS.preadmitere)} inclusiv, fără reînnoire automată.</li>
+                        <li><strong>Până la Admitere</strong> — plată unică, acces până pe {formatLongDate(FIXED_TERM_ACCESS_ENDS.admitere)} inclusiv, fără reînnoire automată.</li>
                     </ul>
                     <p>La variantele cu plată unică, accesul premium expiră automat la data indicată.</p>
 

@@ -7,7 +7,7 @@
  *   <LegalLayout
  *     title="Termeni și Condiții | AdmiterePoli"
  *     heading="Termeni și Condiții"
- *     updated="Ultima actualizare: 4 aprilie 2026"
+ *     page="termeni-si-conditii"
  *   >
  *     <div class="legal-section"> ...copied from the legacy file... </div>
  *     ...
@@ -23,6 +23,8 @@
  * - body class `lp-body lp-dark`, modern header, Plus Jakarta Sans, footer;
  * - cookie consent and the auth module, but NO WhatsApp popup.
  */
+import legalUpdates from '../data/legal-updates.json';
+import { formatLongDate } from '../lib/format-date';
 import BaseLayout from './BaseLayout.astro';
 
 interface Props {
@@ -30,11 +32,12 @@ interface Props {
   title: string;
   /** Text of the <h1>. */
   heading: string;
-  /** Full text of the date line, e.g. "Ultima actualizare: 4 aprilie 2026". */
-  updated: string;
+  /** Key in `data/legal-updates.json`, where `scripts/legal-dates.ts` records the date line's day. */
+  page: keyof typeof legalUpdates;
 }
 
-const { title, heading, updated } = Astro.props;
+const { title, heading, page } = Astro.props;
+const updated = formatLongDate(new Date(legalUpdates[page].updated));
 ---
 
 <BaseLayout title={title} noindex popup={false}>
@@ -43,7 +46,7 @@ const { title, heading, updated } = Astro.props;
       <section class="container" style="max-width: 760px; margin: 0 auto; padding: 2.5rem 2rem 3.5rem;">
         <div class="legal-page-header">
           <h1>{heading}</h1>
-          <p class="legal-date">{updated}</p>
+          <p class="legal-date">Ultima actualizare: {updated}</p>
         </div>
 
         <slot />
