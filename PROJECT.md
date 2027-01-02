@@ -7,7 +7,7 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 ## Stack
 
 - Site: Astro 7 + strict TypeScript, static output (`dist/`), npm. Client code in `src/lib` and `src/scripts`.
-- Backend: Firebase Auth, Firestore (named database `admiterepoli`), Cloud Functions v2 on Node 22 in `functions/` (own `package.json`).
+- Backend: Firebase Auth, Firestore (named database `admiterepoli`), Cloud Functions v2 on Node 24 in `functions/` (own `package.json`).
 - Payments: Stripe Checkout, Customer Portal and webhooks; the Stripe Node SDK runs in `functions/` and `scripts/`, never in client code.
 - Tests: Vitest (`src/**/*.test.ts`), `node --test` (`functions/src/**/*.test.ts`), Playwright (`tests/e2e/`).
 
@@ -35,7 +35,7 @@ Out of scope here: live-mode payments, Stripe Tax, invoices, changing prices, an
 - `src/lib/firebase/bench.ts`: the emulator connection, compiled only into bench builds.
 - `src/bench/`: the test simulation sold only on the bench (`/simulare-test`, lookup key `simulation_test`).
 - `functions/src/paid-simulations.ts`: price, lookup key and page of each simulation the functions sell; `shared/checkout.d.ts` keeps it equal to `offers.ts`.
-- `scripts/`: Node 22 scripts (`stripe-setup.ts` creates the Stripe products and portal; `bench.ts` runs the test bench; `migrate-gumroad-users.ts` moves Gumroad buyers onto the Stripe-era fields: the emulator by default, `--dry-run` to only print, `--project <id>` for a real project).
+- `scripts/`: Node 24 scripts (`stripe-setup.ts` creates the Stripe products and portal; `bench.ts` runs the test bench; `migrate-gumroad-users.ts` moves Gumroad buyers onto the Stripe-era fields: the emulator by default, `--dry-run` to only print, `--project <id>` for a real project).
 
 ## Where tests go
 
