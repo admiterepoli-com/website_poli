@@ -14,6 +14,9 @@ import { load, type CheerioAPI } from 'cheerio';
 /** The commit that merged #218, the last approved design change. */
 const APPROVED_COMMIT = 'e3b7b48';
 
+/** The commit of #254 with the final legal text, before its plan dates were read from code. */
+const APPROVED_LEGAL_COMMIT = 'c0542e5';
+
 /**
  * A stylesheet as it was approved. Read from APPROVED_COMMIT, not from src/, so that a later edit
  * to the file still shows up as a difference.
@@ -52,6 +55,18 @@ function pageHeader($: CheerioAPI, header: string, subtitle: string): void {
   need($, `.${header}`).parent().addClass('page-top');
   renameClass($, header, 'page-header');
   renameClass($, subtitle, 'page-subtitle');
+}
+
+/** The legal text as approved in #254, read from git so that a later edit still shows up. */
+function legalText($: CheerioAPI, page: string): void {
+  const source = execFileSync('git', ['show', `${APPROVED_LEGAL_COMMIT}:src/pages/${page}.astro`], {
+    encoding: 'utf8',
+  });
+  const approved = load(source.slice(source.indexOf('<LegalLayout')))('.legal-section');
+  const legacy = need($, '.legal-section');
+  legacy.first().before(approved);
+  legacy.remove();
+  need($, '.legal-date').text('Ultima actualizare: 2 ianuarie 2027');
 }
 
 const PHONE_GUTTER_CSS = `
@@ -221,21 +236,16 @@ export const APPROVED_DIFFERENCES: readonly ApprovedDifference[] = [
     },
   },
   {
-    pr: '#217',
-    what: 'Politica de confidențialitate: the real list of Google fonts',
+    pr: '#217, #246, #254',
+    what: 'Politica de confidențialitate: Google fonts, Stripe, stored avatar initials, new date',
     pages: ['politica-confidentialitate'],
-    markup: ($) => {
-      const item = need($, 'li:contains("Google Fonts")');
-      const html = item.html() ?? '';
-      const before = '(DM Sans, Instrument Serif)';
-      if (!html.includes(before)) throw new Error('visual.approved: the legacy Google Fonts text changed');
-      item.html(
-        html.replace(
-          before,
-          '(Plus Jakarta Sans, DM Sans, Source Sans Pro, JetBrains Mono) de pe serverele fonts.googleapis.com și fonts.gstatic.com',
-        ),
-      );
-    },
+    markup: ($) => legalText($, 'politica-confidentialitate'),
+  },
+  {
+    pr: '#246, #254',
+    what: 'Termeni și condiții: Stripe, withdrawal waiver, stored avatar initials, new date',
+    pages: ['termeni-si-conditii'],
+    markup: ($) => legalText($, 'termeni-si-conditii'),
   },
 ];
 
