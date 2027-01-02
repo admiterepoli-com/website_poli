@@ -8,6 +8,7 @@ import { doc, updateDoc, type Timestamp } from 'firebase/firestore';
 
 import type { UserDoc } from '../../types/firestore';
 import { auth, db } from '../../lib/firebase/app';
+import { saveNavHint } from '../../lib/firebase/nav-hint';
 import { initialsOf } from './format';
 
 export function renderAccountSection(user: User, userData: UserDoc<Timestamp>): void {
@@ -44,7 +45,9 @@ export function renderAccountSection(user: User, userData: UserDoc<Timestamp>): 
 
         // Actualizează inițialele în navbar fără reload
         const navTrigger = document.getElementById('nav-auth-trigger');
-        if (navTrigger) navTrigger.textContent = initialsOf(name);
+        const initials = initialsOf(name);
+        if (navTrigger) navTrigger.textContent = initials;
+        saveNavHint(initials);
       } catch {
         nameFeedback.textContent = 'Eroare la salvare. Încearcă din nou.';
         nameFeedback.className = 'profile-feedback error';

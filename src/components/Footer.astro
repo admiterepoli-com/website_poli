@@ -38,5 +38,13 @@ const linkStyle = iconAlt ? 'color:white;text-decoration:none;' : 'color: white;
   <a href="./politica-confidentialitate" style={linkStyle}>
     Politica de Confidentialitate
   </a>
-  <div>&copy; 2026 AdmiterePoli. Toate drepturile rezervate. Creat de studenți, pentru viitori studenți.</div>
+  <div>
+    &copy; <time id="footer-year">2026</time> AdmiterePoli. Toate drepturile rezervate. Creat de studenți,
+    pentru viitori studenți.
+  </div>
 </footer>
+
+<script>
+  const year = document.getElementById('footer-year');
+  if (year) year.textContent = String(new Date().getFullYear());
+</script>

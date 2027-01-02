@@ -213,7 +213,7 @@
    ═══════════════════════════════════════════════════ */
 
 .profile-page {
-  max-width: 780px;
+  max-width: min(780px, 100%);
   margin: 0 auto;
   padding: 3rem 1rem 5rem;
   position: relative;
@@ -302,27 +302,17 @@
 }
 
 .profile-card-title {
-  font-size: 0.7rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: rgba(255,255,255,0.35);
   margin-bottom: 1.75rem;
   text-transform: uppercase;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   display: flex;
   align-items: center;
   gap: 0.6rem;
   border-bottom: none;
   padding-bottom: 0;
-}
-
-.profile-card-title::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  flex-shrink: 0;
-  box-shadow: 0 0 6px rgba(130, 141, 248, 0.6);
 }
 
 .profile-card-title::after {
@@ -371,6 +361,7 @@
 
 .profile-input {
   flex: 1;
+  min-width: 0;
   background: rgba(8, 12, 20, 0.6);
   border: 1.5px solid rgba(255,255,255,0.08);
   border-radius: 12px;

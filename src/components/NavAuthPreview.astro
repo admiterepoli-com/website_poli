@@ -1,0 +1,9 @@
+---
+/** Inlines the avatar preview script. It must come right after <Header />, so it runs before the first paint. */
+import { compileInlineScript } from '../lib/inline-script';
+import source from '../scripts/nav-auth-preview.ts?raw';
+
+const code = compileInlineScript(source);
+---
+
+<script is:inline set:html={code} />
