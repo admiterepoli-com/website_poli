@@ -1,0 +1,22 @@
+{
+  "eslint.config.mjs": {
+    "comments/linked-comment": {
+      "count": 2
+    }
+  },
+  "src/index.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/stripe.ts": {
+    "comments/linked-comment": {
+      "count": 1
+    }
+  },
+  "src/trials.ts": {
+    "comments/linked-comment": {
+      "count": 4
+    }
+  }
+}

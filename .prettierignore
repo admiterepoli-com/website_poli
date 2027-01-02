@@ -4,6 +4,7 @@ legacy/
 public/
 functions/
 package-lock.json
+eslint-suppressions.json
 seo-baseline.json
 *.html
 *.css

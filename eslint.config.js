@@ -2,6 +2,8 @@ import js from '@eslint/js';
 import astro from 'eslint-plugin-astro';
 import tseslint from 'typescript-eslint';
 
+import { commentsPlugin } from './scripts/eslint-linked-comment.ts';
+
 export default tseslint.config(
   {
     // Generated output, dependencies, the separately linted Cloud Functions, static files.
@@ -14,6 +16,7 @@ export default tseslint.config(
       '.visual/',
       '.github/',
       '**/*.d.ts',
+      '!shared/**/*.d.ts',
       '*.js',
       '!eslint.config.js',
     ],
@@ -22,7 +25,9 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   ...astro.configs.recommended,
   {
+    plugins: { comments: commentsPlugin },
     rules: {
+      'comments/linked-comment': 'error',
       // TypeScript already reports undefined names.
       'no-undef': 'off',
       // Strictness that must not erode (#84): no `any`, no silenced type errors, no `!` that hides
