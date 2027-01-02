@@ -59,6 +59,15 @@ describe('linked-comment', () => {
     ]);
   });
 
+  it('does not group a trailing comment with a line comment on the next line', async () => {
+    expect(
+      await unlinkedCommentLines('export const a = 1; // https://docs.stripe.com/api\n// Adds one.\n'),
+    ).toEqual([2]);
+    expect(
+      await unlinkedCommentLines('export const a = 1; // Adds one.\n// https://docs.stripe.com/api\n'),
+    ).toEqual([1]);
+  });
+
   it('checks every kind of comment in an Astro file', async () => {
     const code = [
       '---',
@@ -76,6 +85,10 @@ describe('linked-comment', () => {
     ].join('\n');
     const lines = await unlinkedCommentLines(code, 'src/components/Example.astro');
     expect(lines.sort((a, b) => a - b)).toEqual([2, 4, 7, 9]);
+  });
+
+  it('rejects a bare URL scheme right before the Astro HTML comment end', async () => {
+    expect(await unlinkedCommentLines('<!-- https://-->\n', 'src/components/Example.astro')).toEqual([1]);
   });
 
   it('tells the author how to fix the cause', async () => {
