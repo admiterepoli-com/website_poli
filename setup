@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 # shellcheck source=/dev/null
 . ./.factory/lib.sh
 
+require_node_version
 setup_node .
 setup_node functions
 setup_env . functions
