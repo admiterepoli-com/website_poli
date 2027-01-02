@@ -63,7 +63,7 @@ const linkedComment: Rule.RuleModule = {
         groupLineComments(comments, sourceCode.text).forEach(reportUnlinked);
       },
       AstroHTMLComment(node: Rule.Node) {
-        const value = context.sourceCode.getText(node).slice('<!--'.length);
+        const value = context.sourceCode.getText(node).slice('<!--'.length, -'-->'.length);
         const comment = { type: 'AstroHTMLComment', value, loc: node.loc };
         if (isCheckedComment(comment)) reportUnlinked([comment]);
       },
