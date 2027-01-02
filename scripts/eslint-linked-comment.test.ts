@@ -8,6 +8,8 @@ const functions = new ESLint({ cwd: resolve('functions') });
 
 async function unlinkedCommentLines(code: string, filePath = 'src/lib/example.ts', eslint = site) {
   const results = await eslint.lintText(code, { filePath: resolve(filePath) });
+  const fatal = results.flatMap(({ messages }) => messages).find((message) => message.fatal);
+  if (fatal) throw new Error(`ESLint could not lint ${filePath}: ${fatal.message}`);
   return results.flatMap(({ messages }) =>
     messages.filter(({ ruleId }) => ruleId === RULE).map(({ line }) => line),
   );
@@ -108,5 +110,17 @@ describe('the ESLint configs', () => {
 
   it('apply the rule to the Cloud Functions', async () => {
     expect(await unlinkedCommentLines(UNLINKED, 'functions/src/plan.ts', functions)).toEqual([1]);
+  });
+
+  it.each([
+    ['src/lib/example.ts', UNLINKED, 1],
+    ['src/components/Example.astro', `---\n${UNLINKED}---\n`, 2],
+  ])('still lint %s after the Cloud Functions config has loaded', async (filePath, code, line) => {
+    await functions.lintText(UNLINKED, { filePath: resolve('functions/src/plan.ts') });
+    expect(await unlinkedCommentLines(code, filePath)).toEqual([line]);
+  });
+
+  it('fail the test when ESLint cannot parse the code', async () => {
+    await expect(unlinkedCommentLines('export const = 1;\n')).rejects.toThrow('Parsing error');
   });
 });
